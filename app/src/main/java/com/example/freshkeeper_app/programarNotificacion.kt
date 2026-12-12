@@ -9,7 +9,12 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 @SuppressLint("ScheduleExactAlarm")
-fun programarNotificacion(productoNombre: String, fechaVencimiento: String, context: Context) {
+fun programarNotificacion(
+    productoNombre: String,
+    fechaVencimiento: String,
+    context: Context,
+    categoria: String = ""
+) {
     if (!AppSettings.areNotificationsEnabled(context)) return
 
     val formato = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
@@ -37,6 +42,7 @@ fun programarNotificacion(productoNombre: String, fechaVencimiento: String, cont
         putExtra("productoNombre", productoNombre)
         putExtra("mensaje", "¡Este producto vence hoy!")
         putExtra("tipoAlerta", "hoy")
+        putExtra("categoria", categoria)
     }
     val pendingIntentVencimiento = PendingIntent.getBroadcast(
         context, System.currentTimeMillis().toInt(), intentVencimiento,
@@ -49,6 +55,7 @@ fun programarNotificacion(productoNombre: String, fechaVencimiento: String, cont
         putExtra("productoNombre", productoNombre)
         putExtra("mensaje", "¡Este producto vence esta semana!")
         putExtra("tipoAlerta", "semana")
+        putExtra("categoria", categoria)
     }
     val pendingIntentSemanaAntes = PendingIntent.getBroadcast(
         context, System.currentTimeMillis().toInt() + 1, intentSemanaAntes,

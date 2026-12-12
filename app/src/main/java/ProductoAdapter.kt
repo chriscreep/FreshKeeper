@@ -159,7 +159,6 @@ class ProductoRecyclerAdapter(
         val imgStatus: ImageView = view.findViewById(R.id.imgStatus)
         val tvDiasBadge: TextView = view.findViewById(R.id.tvDiasBadge)
         val badgeEstado: LinearLayout = view.findViewById(R.id.badgeEstado)
-        val imgCategoria: ImageView = view.findViewById(R.id.imgCategoriaVencimiento)
         val divider: View = view.findViewById(R.id.divider)
     }
 
@@ -174,7 +173,6 @@ class ProductoRecyclerAdapter(
         val context = holder.itemView.context
 
         holder.txtNombre.text = producto.nombre
-        holder.imgCategoria.setImageResource(obtenerIconoCategoria(producto.categoria))
         val fechaTexto = buildString {
             append("Vence: ${producto.fechaVencimiento} • Cant: ${producto.cantidad.coerceAtLeast(1)}")
             if (producto.lote.isNotBlank()) {

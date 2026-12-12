@@ -20,6 +20,7 @@ class NotificacionReceiver : BroadcastReceiver() {
         val productoNombre = intent.getStringExtra("productoNombre") ?: "Producto"
         val mensaje = intent.getStringExtra("mensaje") ?: "Revisa tu producto en FreshKeeper"
         val tipoAlerta = intent.getStringExtra("tipoAlerta")
+        val categoria = intent.getStringExtra("categoria") ?: ""
 
         val esAlertaHoy = when (tipoAlerta) {
             "hoy" -> true
@@ -67,7 +68,8 @@ class NotificacionReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val largeIcon = BitmapFactory.decodeResource(context.resources, R.drawable.ic_logo_sinfondo)
+        val categoryIconRes = obtenerIconoCategoria(categoria)
+        val largeIcon = BitmapFactory.decodeResource(context.resources, categoryIconRes)
 
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_logo_sinfondo)

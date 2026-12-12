@@ -174,8 +174,9 @@ class ajustes_fragment : Fragment() {
                 for (doc in snapshot.documents) {
                     val nombre = doc.getString("nombre") ?: continue
                     val fechaVenc = doc.getString("fechaVencimiento") ?: continue
+                    val categoria = doc.getString("categoria") ?: ""
                     try {
-                        programarNotificacion(nombre, fechaVenc, safeContext)
+                        programarNotificacion(nombre, fechaVenc, safeContext, categoria)
                     } catch (_: Exception) { }
                 }
             }

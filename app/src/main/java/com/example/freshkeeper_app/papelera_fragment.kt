@@ -123,7 +123,7 @@ class papelera_fragment : Fragment() {
                     Toast.LENGTH_SHORT
                 ).show()
                 try {
-                    programarNotificacion(producto.nombre, nuevaFecha, safeContext)
+                    programarNotificacion(producto.nombre, nuevaFecha, safeContext, producto.categoria)
                 } catch (_: Exception) { }
             }
             .addOnFailureListener { e ->

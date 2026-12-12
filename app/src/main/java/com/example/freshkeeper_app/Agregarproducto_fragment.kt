@@ -176,7 +176,7 @@ class Agregarproducto_fragment : Fragment() {
                         ?.selectedItemId = R.id.navigation_add
 
                     try {
-                        programarNotificacion(nombreProducto, fechaVencimiento, safeContext)
+                        programarNotificacion(nombreProducto, fechaVencimiento, safeContext, categoria)
                     } catch (_: Exception) { }
                 }
                 .addOnFailureListener { e ->

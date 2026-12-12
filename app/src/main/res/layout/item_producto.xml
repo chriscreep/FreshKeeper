@@ -19,15 +19,35 @@
         android:paddingEnd="14dp"
         android:paddingBottom="12dp">
 
+        <FrameLayout
+            android:id="@+id/iconContainer"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_icon_badge_soft"
+            android:padding="8dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <ImageView
+                android:id="@+id/imgIcono"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="Icono de categoría"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_todos"
+                app:tint="@color/category_icon_tint" />
+        </FrameLayout>
+
         <LinearLayout
-            android:id="@+id/textColumnProducto"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="10dp"
             android:orientation="vertical"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toStartOf="@id/badgeEstado"
-            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintStart_toEndOf="@id/iconContainer"
             app:layout_constraintTop_toTopOf="parent">
 
             <TextView
@@ -49,7 +69,7 @@
                 android:ellipsize="end"
                 android:fontFamily="@font/cabincondensed_medium"
                 android:maxLines="1"
-                android:text="Cantidad: 1 unidad"
+                android:text="Categoría"
                 android:textColor="@color/green_primary"
                 android:textSize="12sp"
                 android:textStyle="bold" />
@@ -80,7 +100,6 @@
             android:id="@+id/badgeEstado"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="10dp"
             android:background="@drawable/bg_status_chip_fresh"
             android:gravity="center_vertical"
             android:orientation="horizontal"
@@ -89,7 +108,7 @@
             android:paddingEnd="10dp"
             android:paddingBottom="5dp"
             app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toStartOf="@id/iconContainer"
+            app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toTopOf="parent">
 
             <ImageView
@@ -110,26 +129,6 @@
                 android:textSize="12sp"
                 android:textStyle="bold" />
         </LinearLayout>
-
-        <FrameLayout
-            android:id="@+id/iconContainer"
-            android:layout_width="46dp"
-            android:layout_height="46dp"
-            android:background="@drawable/bg_icon_badge_soft"
-            android:padding="8dp"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="parent">
-
-            <ImageView
-                android:id="@+id/imgIcono"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:contentDescription="Icono de categoría"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_todos"
-                app:tint="@color/category_icon_tint" />
-        </FrameLayout>
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 
