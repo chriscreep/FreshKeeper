@@ -11,27 +11,28 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 /**
- * Gestiona la comprobación, descarga e instalación de actualizaciones desde la rama
- * `produccion` del repositorio de FreshKeeper en GitHub.
+ * Gestiona la comprobación, descarga, verificación SHA-256 e instalación de
+ * actualizaciones desde GitHub Releases (chriscreep/FreshKeeper).
  */
 object AppUpdater {
 
-    private const val VERSION_JSON_URL =
-        "https://raw.githubusercontent.com/chriscreep/FreshKeeper/produccion/release/version.json"
-    private const val DEFAULT_APK_URL =
-        "https://raw.githubusercontent.com/chriscreep/FreshKeeper/produccion/release/FreshKeeper.apk"
+    private const val LATEST_RELEASE_URL =
+        "https://api.github.com/repos/chriscreep/FreshKeeper/releases/latest"
 
-    private val executor = Executors.newSingleThreadExecutor()
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val executor by lazy { Executors.newSingleThreadExecutor() }
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
     data class UpdateInfo(
-        val remoteVersionCode: Long,
+        val remoteVersionCode: Long?,
         val remoteVersionName: String,
         val apkUrl: String,
+        val apkName: String,
         val changelog: String,
+        val expectedSha256: String?,
         val isUpdateAvailable: Boolean
     )
 
@@ -57,29 +58,33 @@ object AppUpdater {
         context: Context,
         onResult: (Result<UpdateInfo>) -> Unit
     ) {
-        val localCode = getCurrentVersionCode(context.applicationContext)
+        val appContext = context.applicationContext
+        val localCode = getCurrentVersionCode(appContext)
+        val localName = getCurrentVersionName(appContext)
+
         executor.execute {
             try {
-                val connection = openConnectionFollowingRedirects(VERSION_JSON_URL)
+                val connection = openConnectionFollowingRedirects(
+                    initialUrl = LATEST_RELEASE_URL,
+                    acceptHeader = "application/vnd.github+json"
+                )
                 val code = connection.responseCode
-                if (code !in 200..299) {
-                    throw IllegalStateException("HTTP $code al consultar versión en GitHub")
+                if (code == 404) {
+                    connection.disconnect()
+                    throw IllegalStateException("Aún no hay Releases publicadas en GitHub.")
                 }
+                if (code !in 200..299) {
+                    connection.disconnect()
+                    throw IllegalStateException("Error HTTP $code al consultar GitHub Releases.")
+                }
+
                 val body = connection.inputStream.bufferedReader().use { it.readText() }
                 connection.disconnect()
 
-                val json = JSONObject(body)
-                val remoteCode = json.optLong("versionCode", 1L)
-                val remoteName = json.optString("versionName", "1.0")
-                val apkUrl = json.optString("apkUrl", DEFAULT_APK_URL).ifBlank { DEFAULT_APK_URL }
-                val changelog = json.optString("changelog", "Mejoras y correcciones en FreshKeeper.")
-
-                val info = UpdateInfo(
-                    remoteVersionCode = remoteCode,
-                    remoteVersionName = remoteName,
-                    apkUrl = apkUrl,
-                    changelog = changelog,
-                    isUpdateAvailable = remoteCode > localCode
+                val info = parseLatestReleaseJson(
+                    jsonText = body,
+                    localVersionCode = localCode,
+                    localVersionName = localName
                 )
                 mainHandler.post { onResult(Result.success(info)) }
             } catch (e: Exception) {
@@ -88,9 +93,125 @@ object AppUpdater {
         }
     }
 
+    internal fun parseLatestReleaseJson(
+        jsonText: String,
+        localVersionCode: Long,
+        localVersionName: String
+    ): UpdateInfo {
+        val json = JSONObject(jsonText)
+        val tagName = json.optString("tag_name", "").trim()
+        if (tagName.isBlank()) {
+            throw IllegalStateException("La Release no contiene un tag_name válido.")
+        }
+
+        val releaseBody = json.optString("body", "").trim()
+        val assets = json.optJSONArray("assets")
+            ?: throw IllegalStateException("La Release no contiene archivos adjuntos.")
+
+        var apkUrl = ""
+        var apkName = ""
+        var assetDigestSha256: String? = null
+
+        for (i in 0 until assets.length()) {
+            val asset = assets.optJSONObject(i) ?: continue
+            val name = asset.optString("name", "")
+            val contentType = asset.optString("content_type", "")
+            val downloadUrl = asset.optString("browser_download_url", "")
+
+            val isApk = name.endsWith(".apk", ignoreCase = true) ||
+                contentType.equals("application/vnd.android.package-archive", ignoreCase = true)
+
+            if (isApk && downloadUrl.isNotBlank()) {
+                apkUrl = downloadUrl
+                apkName = name
+                assetDigestSha256 = extractSha256FromDigest(asset.optString("digest", ""))
+                break
+            }
+        }
+
+        if (apkUrl.isBlank()) {
+            throw IllegalStateException("No se encontró ningún archivo .apk adjunto en la Release.")
+        }
+
+        val remoteCode = extractVersionCodeFromBody(releaseBody)
+        val bodySha256 = extractSha256FromBody(releaseBody)
+        val expectedSha256 = assetDigestSha256 ?: bodySha256
+
+        val isNewer = isRemoteVersionNewer(
+            remoteTagName = tagName,
+            remoteVersionCode = remoteCode,
+            localVersionName = localVersionName,
+            localVersionCode = localCodeOrDefault(localVersionCode)
+        )
+
+        val changelog = releaseBody.ifBlank { "Mejoras y correcciones en FreshKeeper $tagName." }
+
+        return UpdateInfo(
+            remoteVersionCode = remoteCode,
+            remoteVersionName = tagName,
+            apkUrl = apkUrl,
+            apkName = apkName,
+            changelog = changelog,
+            expectedSha256 = expectedSha256,
+            isUpdateAvailable = isNewer
+        )
+    }
+
+    private fun localCodeOrDefault(code: Long): Long = if (code > 0L) code else 1L
+
+    internal fun extractVersionCodeFromBody(body: String): Long? {
+        if (body.isBlank()) return null
+        val match = Regex("""(?i)\bversionCode\s*[:=]\s*(\d+)""").find(body)
+        return match?.groupValues?.getOrNull(1)?.toLongOrNull()
+    }
+
+    internal fun extractSha256FromDigest(digest: String?): String? {
+        if (digest.isNullOrBlank()) return null
+        val match = Regex("""(?i)^sha256:([0-9a-f]{64})$""").find(digest.trim())
+        return match?.groupValues?.getOrNull(1)?.lowercase()
+    }
+
+    internal fun extractSha256FromBody(body: String): String? {
+        if (body.isBlank()) return null
+        val match = Regex("""(?i)\bsha-?256\s*[:=]\s*([0-9a-f]{64})\b""").find(body)
+        return match?.groupValues?.getOrNull(1)?.lowercase()
+    }
+
+    internal fun isRemoteVersionNewer(
+        remoteTagName: String,
+        remoteVersionCode: Long?,
+        localVersionName: String,
+        localVersionCode: Long
+    ): Boolean {
+        if (remoteVersionCode != null) {
+            return remoteVersionCode > localVersionCode
+        }
+        return compareSemanticVersions(remoteTagName, localVersionName) > 0
+    }
+
+    internal fun compareSemanticVersions(remote: String, local: String): Int {
+        val rParts = parseVersionParts(remote)
+        val lParts = parseVersionParts(local)
+        val maxLen = maxOf(rParts.size, lParts.size)
+        for (i in 0 until maxLen) {
+            val r = rParts.getOrElse(i) { 0 }
+            val l = lParts.getOrElse(i) { 0 }
+            if (r != l) return r.compareTo(l)
+        }
+        return 0
+    }
+
+    private fun parseVersionParts(version: String): List<Int> {
+        val cleaned = version.trim().removePrefix("v").removePrefix("V")
+        val numericPrefix = cleaned.substringBefore("-").substringBefore("+")
+        return numericPrefix.split(".")
+            .mapNotNull { part -> part.trim().toIntOrNull() }
+    }
+
     fun downloadApk(
         context: Context,
         apkUrl: String,
+        expectedSha256: String?,
         onProgress: (Int) -> Unit,
         onComplete: (Result<File>) -> Unit
     ) {
@@ -100,19 +221,24 @@ object AppUpdater {
                 val updatesDir = File(appContext.cacheDir, "updates")
                 if (!updatesDir.exists()) updatesDir.mkdirs()
 
-                val targetFile = File(updatesDir, "FreshKeeper.apk")
-                val tempFile = File(updatesDir, "FreshKeeper.apk.tmp")
+                val targetFile = File(updatesDir, "FreshKeeper-update.apk")
+                val tempFile = File(updatesDir, "FreshKeeper-update.apk.tmp")
                 if (tempFile.exists()) tempFile.delete()
 
-                val connection = openConnectionFollowingRedirects(apkUrl)
+                val connection = openConnectionFollowingRedirects(
+                    initialUrl = apkUrl,
+                    acceptHeader = "application/octet-stream"
+                )
                 val responseCode = connection.responseCode
                 if (responseCode !in 200..299) {
-                    throw IllegalStateException("Error HTTP $responseCode al descargar el APK")
+                    connection.disconnect()
+                    throw IllegalStateException("Error HTTP $responseCode al descargar el APK.")
                 }
 
                 val totalBytes = connection.contentLengthLong
                 var downloaded = 0L
                 var lastReportedPercent = -1
+                val digest = MessageDigest.getInstance("SHA-256")
 
                 connection.inputStream.use { input ->
                     FileOutputStream(tempFile).use { output ->
@@ -121,6 +247,7 @@ object AppUpdater {
                             val read = input.read(buffer)
                             if (read == -1) break
                             output.write(buffer, 0, read)
+                            digest.update(buffer, 0, read)
                             downloaded += read
                             if (totalBytes > 0) {
                                 val percent = ((downloaded * 100) / totalBytes).toInt().coerceIn(0, 100)
@@ -137,7 +264,17 @@ object AppUpdater {
 
                 if (tempFile.length() == 0L) {
                     tempFile.delete()
-                    throw IllegalStateException("El archivo descargado está vacío")
+                    throw IllegalStateException("El archivo descargado está vacío.")
+                }
+
+                val actualSha256 = digest.digest().joinToString("") { "%02x".format(it) }
+                if (!expectedSha256.isNullOrBlank() &&
+                    !actualSha256.equals(expectedSha256.trim(), ignoreCase = true)
+                ) {
+                    tempFile.delete()
+                    throw IllegalStateException(
+                        "Verificación SHA-256 fallida. El APK descargado no coincide con el hash oficial."
+                    )
                 }
 
                 if (targetFile.exists()) targetFile.delete()
@@ -166,13 +303,17 @@ object AppUpdater {
         }
     }
 
-    private fun openConnectionFollowingRedirects(initialUrl: String): HttpURLConnection {
+    private fun openConnectionFollowingRedirects(
+        initialUrl: String,
+        acceptHeader: String
+    ): HttpURLConnection {
         var currentUrl = initialUrl
         repeat(5) {
             val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
-                connectTimeout = 12_000
-                readTimeout = 25_000
+                connectTimeout = 15_000
+                readTimeout = 30_000
+                setRequestProperty("Accept", acceptHeader)
                 setRequestProperty("Cache-Control", "no-cache")
                 setRequestProperty("User-Agent", "FreshKeeper-Android-Updater")
             }

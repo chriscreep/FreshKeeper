@@ -41,10 +41,10 @@ class ProductoAdapter(
         val producto = productos[position]
 
         txtNombre.text = producto.nombre
-        val catBase = producto.categoria.ifBlank { "Sin categoría" }
+        val cantidad = producto.cantidad.coerceAtLeast(1)
+        val unidadTexto = if (cantidad == 1) "unidad" else "unidades"
         val detalleInventario = buildString {
-            append(catBase)
-            append(" • Cant: ${producto.cantidad.coerceAtLeast(1)}")
+            append("Cantidad: $cantidad $unidadTexto")
             if (producto.lote.isNotBlank()) {
                 append(" • Lote: ${producto.lote}")
             }

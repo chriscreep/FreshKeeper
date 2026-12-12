@@ -102,7 +102,7 @@ class ajustes_fragment : Fragment() {
 
         val ctx = requireContext()
         val versionActual = AppUpdater.getCurrentVersionName(ctx)
-        tvEstadoActualizar.text = "Versión actual: $versionActual • Buscar en producción"
+        tvEstadoActualizar.text = "Versión actual: $versionActual • GitHub Releases"
 
         view.findViewById<View>(R.id.rowActualizarApp).setOnClickListener {
             if (!isUpdating) {
@@ -185,7 +185,7 @@ class ajustes_fragment : Fragment() {
         isUpdating = true
         pbActualizar.visibility = View.VISIBLE
         tvChevronActualizar.visibility = View.GONE
-        tvEstadoActualizar.text = "Buscando actualización en producción..."
+        tvEstadoActualizar.text = "Buscando actualizaciones en GitHub Releases..."
 
         val ctx = requireContext()
         AppUpdater.checkForUpdate(ctx) { result ->
@@ -196,29 +196,24 @@ class ajustes_fragment : Fragment() {
             result.onSuccess { info ->
                 isUpdating = false
                 val versionActual = AppUpdater.getCurrentVersionName(requireContext())
-                tvEstadoActualizar.text = "Versión actual: $versionActual • Buscar en producción"
+                tvEstadoActualizar.text = "Versión actual: $versionActual • GitHub Releases"
 
                 if (info.isUpdateAvailable) {
                     AlertDialog.Builder(requireContext())
-                        .setTitle("Nueva actualización disponible")
-                        .setMessage(
-                            "Versión disponible: ${info.remoteVersionName}\n\n${info.changelog}"
-                        )
-                        .setPositiveButton("Descargar e instalar") { _, _ ->
-                            iniciarDescargaEInstalacion(info.apkUrl)
+                        .setTitle("Nueva versión ${info.remoteVersionName}")
+                        .setMessage("Novedades:\n${info.changelog}")
+                        .setPositiveButton("Actualizar ahora") { _, _ ->
+                            iniciarDescargaEInstalacion(info)
                         }
                         .setNegativeButton("Más tarde", null)
                         .show()
                 } else {
                     AlertDialog.Builder(requireContext())
-                        .setTitle("Aplicación actualizada")
+                        .setTitle("Estás al día")
                         .setMessage(
-                            "Ya tienes la última versión disponible (${info.remoteVersionName}) de la rama producción."
+                            "Ya tienes la última versión disponible ($versionActual) instalada."
                         )
                         .setPositiveButton("Aceptar", null)
-                        .setNeutralButton("Reinstalar APK") { _, _ ->
-                            iniciarDescargaEInstalacion(info.apkUrl)
-                        }
                         .show()
                 }
             }.onFailure { err ->
@@ -234,21 +229,22 @@ class ajustes_fragment : Fragment() {
         }
     }
 
-    private fun iniciarDescargaEInstalacion(apkUrl: String) {
+    private fun iniciarDescargaEInstalacion(info: AppUpdater.UpdateInfo) {
         isUpdating = true
         pbActualizar.visibility = View.VISIBLE
         tvChevronActualizar.visibility = View.GONE
         pbDescargaApk.visibility = View.VISIBLE
         pbDescargaApk.progress = 0
-        tvEstadoActualizar.text = "Descargando actualización... 0%"
+        tvEstadoActualizar.text = "Descargando ${info.remoteVersionName}... 0%"
 
         AppUpdater.downloadApk(
             context = requireContext(),
-            apkUrl = apkUrl,
+            apkUrl = info.apkUrl,
+            expectedSha256 = info.expectedSha256,
             onProgress = { percent ->
                 if (!isAdded) return@downloadApk
                 pbDescargaApk.progress = percent
-                tvEstadoActualizar.text = "Descargando actualización... $percent%"
+                tvEstadoActualizar.text = "Descargando ${info.remoteVersionName}... $percent%"
             },
             onComplete = { result ->
                 if (!isAdded) return@downloadApk
@@ -257,14 +253,14 @@ class ajustes_fragment : Fragment() {
                 tvChevronActualizar.visibility = View.VISIBLE
                 pbDescargaApk.visibility = View.GONE
                 val versionActual = AppUpdater.getCurrentVersionName(requireContext())
-                tvEstadoActualizar.text = "Versión actual: $versionActual • Buscar en producción"
+                tvEstadoActualizar.text = "Versión actual: $versionActual • GitHub Releases"
 
                 result.onSuccess { apkFile ->
                     instalarApk(apkFile)
                 }.onFailure { err ->
                     Toast.makeText(
                         requireContext(),
-                        "Error al descargar el APK: ${err.message}",
+                        "Error al descargar o verificar el APK: ${err.message}",
                         Toast.LENGTH_LONG
                     ).show()
                 }

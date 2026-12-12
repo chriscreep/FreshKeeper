@@ -305,7 +305,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:fontFamily="@font/cabincondensed_medium"
-                            android:text="Actualizar aplicación"
+                            android:text="Buscar actualizaciones"
                             android:textColor="@color/text_primary"
                             android:textSize="16sp"
                             android:textStyle="bold" />
@@ -315,7 +315,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:fontFamily="@font/cabincondensed_medium"
-                            android:text="Versión actual: 1.0 • Buscar en producción"
+                            android:text="Versión actual: 2.0.0 • GitHub Releases"
                             android:textColor="@color/text_secondary"
                             android:textSize="13sp" />
                     </LinearLayout>

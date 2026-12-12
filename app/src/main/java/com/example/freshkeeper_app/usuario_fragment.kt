@@ -9,10 +9,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
-import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
-import androidx.cardview.widget.CardView
 import androidx.fragment.app.Fragment
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -36,18 +34,9 @@ class usuario_fragment : Fragment() {
     private lateinit var tvLegendVencidos: TextView
     private lateinit var chartCategorias: CategoryBarChartView
 
-    private lateinit var cardConsumoDesperdicio: CardView
-    private lateinit var tvResumenConsumoDetalle: TextView
-    private lateinit var pbConsumoRatio: ProgressBar
-    private lateinit var tvConsumidosStat: TextView
-    private lateinit var tvDesperdiciadosStat: TextView
-
     private var productosListener: ListenerRegistration? = null
-    private var historialListener: ListenerRegistration? = null
 
     private var ultimosProductos: List<Producto> = emptyList()
-    private var ultimosConsumidos: Int = 0
-    private var ultimosDesperdiciados: Int = 0
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -72,12 +61,6 @@ class usuario_fragment : Fragment() {
         tvLegendVencidos = view.findViewById(R.id.tvLegendVencidos)
         chartCategorias = view.findViewById(R.id.chartCategorias)
 
-        cardConsumoDesperdicio = view.findViewById(R.id.cardConsumoDesperdicio)
-        tvResumenConsumoDetalle = view.findViewById(R.id.tvResumenConsumoDetalle)
-        pbConsumoRatio = view.findViewById(R.id.pbConsumoRatio)
-        tvConsumidosStat = view.findViewById(R.id.tvConsumidosStat)
-        tvDesperdiciadosStat = view.findViewById(R.id.tvDesperdiciadosStat)
-
         view.findViewById<View>(R.id.cardKpiTotal).setOnClickListener {
             abrirSeccion(estado_productos_fragment.newInstance(estado_productos_fragment.FILTRO_TODOS))
         }
@@ -97,9 +80,6 @@ class usuario_fragment : Fragment() {
             abrirSeccion(papelera_fragment())
         }
         view.findViewById<View>(R.id.btnAjustesHeader).setOnClickListener {
-            abrirSeccion(ajustes_fragment())
-        }
-        view.findViewById<View>(R.id.cardAjustesPerfil).setOnClickListener {
             abrirSeccion(ajustes_fragment())
         }
 
@@ -138,31 +118,12 @@ class usuario_fragment : Fragment() {
                     renderizarEstadisticas()
                 }
             }
-
-        historialListener = userRef.collection("historial_inventario")
-            .addSnapshotListener { snapshot, error ->
-                if (!isAdded || error != null || snapshot == null) return@addSnapshotListener
-
-                var consumidos = 0
-                var desperdiciados = 0
-                for (doc in snapshot.documents) {
-                    when (doc.getString("tipo")?.trim()?.lowercase()) {
-                        "consumido" -> consumidos++
-                        "desperdiciado" -> desperdiciados++
-                    }
-                }
-                ultimosConsumidos = consumidos
-                ultimosDesperdiciados = desperdiciados
-                renderizarEstadisticas()
-            }
     }
 
     private fun renderizarEstadisticas() {
         val stats = InventoryStatsCalculator.calculate(
             productos = ultimosProductos,
-            hoy = LocalDate.now(),
-            consumidos = ultimosConsumidos,
-            desperdiciados = ultimosDesperdiciados
+            hoy = LocalDate.now()
         )
 
         tvCountTotal.text = stats.total.toString()
@@ -182,21 +143,6 @@ class usuario_fragment : Fragment() {
         tvLegendVencidos.text = "Vencidos: ${stats.vencidos} ($pctVencidos%)"
 
         chartCategorias.setData(stats.porCategoria)
-
-        if (stats.tieneHistorialConsumo) {
-            cardConsumoDesperdicio.visibility = View.VISIBLE
-            val totalMov = stats.consumidos + stats.desperdiciados
-            val pctConsumido = ((stats.consumidos * 100f) / totalMov).roundToInt()
-            val pctDesperdicio = 100 - pctConsumido
-
-            pbConsumoRatio.progress = pctConsumido
-            tvConsumidosStat.text = "Consumidos: ${stats.consumidos} ($pctConsumido%)"
-            tvDesperdiciadosStat.text = "Desperdiciados: ${stats.desperdiciados} ($pctDesperdicio%)"
-            tvResumenConsumoDetalle.text =
-                "Basado en $totalMov registros reales de baja en tu despensa."
-        } else {
-            cardConsumoDesperdicio.visibility = View.GONE
-        }
 
         tvEstadoDespensa.text = when {
             stats.total == 0 ->
@@ -226,7 +172,6 @@ class usuario_fragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         productosListener?.remove()
-        historialListener?.remove()
     }
 
     private fun cancelarTodasLasAlarmas() {
