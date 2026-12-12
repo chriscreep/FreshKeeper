@@ -116,6 +116,7 @@ class papelera_fragment : Fragment() {
             .document(producto.docId)
             .update("fechaVencimiento", nuevaFecha)
             .addOnSuccessListener {
+                InventoryRepository.invalidarCache()
                 Toast.makeText(
                     safeContext,
                     "${producto.nombre} recuperado con fecha $nuevaFecha",
@@ -146,6 +147,7 @@ class papelera_fragment : Fragment() {
                 )
                 userRef.collection("historial_inventario").add(registro)
                 userRef.collection("productos").document(producto.docId).delete()
+                InventoryRepository.invalidarCache()
                 Toast.makeText(requireContext(), "Producto eliminado de la papelera", Toast.LENGTH_SHORT).show()
             }
             .setNeutralButton("Solo eliminar") { _, _ ->
@@ -154,6 +156,7 @@ class papelera_fragment : Fragment() {
                     .collection("productos")
                     .document(producto.docId)
                     .delete()
+                InventoryRepository.invalidarCache()
                 Toast.makeText(requireContext(), "Producto eliminado de la papelera", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("Cancelar", null)

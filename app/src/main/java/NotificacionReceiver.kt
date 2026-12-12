@@ -6,9 +6,12 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.media.RingtoneManager
+import android.graphics.BitmapFactory
+import android.media.AudioAttributes
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 
 class NotificacionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -16,25 +19,63 @@ class NotificacionReceiver : BroadcastReceiver() {
 
         val productoNombre = intent.getStringExtra("productoNombre") ?: "Producto"
         val mensaje = intent.getStringExtra("mensaje") ?: "Revisa tu producto en FreshKeeper"
+        val tipoAlerta = intent.getStringExtra("tipoAlerta")
 
-        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channelId = "freshkeeper_channel"
+        val esAlertaHoy = when (tipoAlerta) {
+            "hoy" -> true
+            "semana" -> false
+            else -> mensaje.contains("hoy", ignoreCase = true)
+        }
+
+        val soundResId = if (esAlertaHoy) R.raw.sonido_hoy else R.raw.sonido_1_semana
+        val soundUri = Uri.parse("android.resource://${context.packageName}/$soundResId")
+
+        val channelId = if (esAlertaHoy) {
+            "freshkeeper_channel_hoy"
+        } else {
+            "freshkeeper_channel_semana"
+        }
+        val channelName = if (esAlertaHoy) {
+            "Alertas: vence hoy"
+        } else {
+            "Alertas: vence esta semana"
+        }
+
+        val notificationManager =
+            context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(channelId, "Notificaciones de Vencimiento", NotificationManager.IMPORTANCE_HIGH)
+            val audioAttributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            val channel = NotificationChannel(
+                channelId,
+                channelName,
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                setSound(soundUri, audioAttributes)
+            }
             notificationManager.createNotificationChannel(channel)
         }
 
         val notificationIntent = Intent(context, MainActivity::class.java)
-        val pendingIntent = PendingIntent.getActivity(context, 0, notificationIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            0,
+            notificationIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
-        val sonido = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val largeIcon = BitmapFactory.decodeResource(context.resources, R.drawable.ic_logo_sinfondo)
 
         val notification = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_logo_sinfondo)
+            .setLargeIcon(largeIcon)
+            .setColor(ContextCompat.getColor(context, R.color.green_primary))
             .setContentTitle("FreshKeeper - Vencimiento")
             .setContentText("$productoNombre - $mensaje")
-            .setSound(sonido)
+            .setSound(soundUri)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
             .build()

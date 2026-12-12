@@ -14,7 +14,6 @@ import android.widget.Toast
 import androidx.fragment.app.Fragment
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.ListenerRegistration
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
@@ -33,8 +32,6 @@ class usuario_fragment : Fragment() {
     private lateinit var tvLegendProximos: TextView
     private lateinit var tvLegendVencidos: TextView
     private lateinit var chartCategorias: CategoryBarChartView
-
-    private var productosListener: ListenerRegistration? = null
 
     private var ultimosProductos: List<Producto> = emptyList()
 
@@ -86,7 +83,7 @@ class usuario_fragment : Fragment() {
         val currentUser = FirebaseAuth.getInstance().currentUser
         tvEmailUsuario.text = currentUser?.email ?: "Usuario desconocido"
         if (currentUser != null) {
-            escucharEstadisticas(currentUser.uid)
+            cargarEstadisticas(currentUser.uid)
         } else {
             renderizarEstadisticas()
         }
@@ -102,22 +99,20 @@ class usuario_fragment : Fragment() {
         }
     }
 
-    private fun escucharEstadisticas(uid: String) {
-        val userRef = db.collection("usuarios").document(uid)
-
-        productosListener = userRef.collection("productos")
-            .addSnapshotListener { snapshot, error ->
-                if (!isAdded) return@addSnapshotListener
-                if (error != null) {
+    private fun cargarEstadisticas(uid: String) {
+        InventoryRepository.obtenerProductos(
+            uid = uid,
+            onSuccess = { productos ->
+                if (!isAdded) return@obtenerProductos
+                ultimosProductos = productos
+                renderizarEstadisticas()
+            },
+            onError = {
+                if (isAdded) {
                     Toast.makeText(requireContext(), "Error de red", Toast.LENGTH_SHORT).show()
-                    return@addSnapshotListener
-                }
-
-                if (snapshot != null) {
-                    ultimosProductos = PapeleraPolicy.depurarVencidosDe15Dias(snapshot)
-                    renderizarEstadisticas()
                 }
             }
+        )
     }
 
     private fun renderizarEstadisticas() {
@@ -167,11 +162,6 @@ class usuario_fragment : Fragment() {
             .replace(R.id.frame_container, fragment)
             .addToBackStack(null)
             .commit()
-    }
-
-    override fun onDestroyView() {
-        super.onDestroyView()
-        productosListener?.remove()
     }
 
     private fun cancelarTodasLasAlarmas() {

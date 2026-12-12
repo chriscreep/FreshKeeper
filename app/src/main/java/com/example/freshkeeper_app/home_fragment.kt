@@ -95,7 +95,6 @@ class home_fragment : Fragment() {
                 .commit()
         }
 
-        val db = FirebaseFirestore.getInstance()
         val currentUser = FirebaseAuth.getInstance().currentUser
 
         if (currentUser == null) {
@@ -105,14 +104,10 @@ class home_fragment : Fragment() {
 
         val uid = currentUser.uid
 
-        db.collection("usuarios")
-            .document(uid)
-            .collection("productos")
-            .get()
-            .addOnSuccessListener { querySnapshot ->
-                if (!isAdded) return@addOnSuccessListener
-
-                val listaProductos = PapeleraPolicy.depurarVencidosDe15Dias(querySnapshot)
+        InventoryRepository.obtenerProductos(
+            uid = uid,
+            onSuccess = { listaProductos ->
+                if (!isAdded) return@obtenerProductos
 
                 val productosFinal = productosPorVencer(listaProductos)
 
@@ -130,12 +125,13 @@ class home_fragment : Fragment() {
                     ProductoRecyclerAdapter(productosFinal) { producto ->
                         abrirDetalleProducto(producto)
                     }
-            }
-            .addOnFailureListener { e ->
+            },
+            onError = { e ->
                 if (isAdded) {
                     Toast.makeText(requireContext(), "Error: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
             }
+        )
 
         sliderHandler.postDelayed(sliderRunnable, 8000)
     }

@@ -158,6 +158,7 @@ class Agregarproducto_fragment : Fragment() {
                 .collection("productos")
                 .add(productoData)
                 .addOnSuccessListener {
+                    InventoryRepository.invalidarCache()
                     if (!isAdded) return@addOnSuccessListener
 
                     Toast.makeText(safeContext, "Producto agregado correctamente", Toast.LENGTH_SHORT).show()

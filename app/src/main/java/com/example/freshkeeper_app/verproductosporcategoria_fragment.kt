@@ -71,6 +71,10 @@ class verproductosporcategoria_fragment : Fragment() {
                     productosList.add(producto)
                 }
 
+                val ordenados = ordenarPorPrioridadVencimiento(productosList)
+                productosList.clear()
+                productosList.addAll(ordenados)
+
                 android.util.Log.d("Firebase", "Total productos después de agregar: ${productosList.size}")
 
                 adapter.notifyDataSetChanged()

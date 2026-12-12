@@ -36,6 +36,7 @@ fun programarNotificacion(productoNombre: String, fechaVencimiento: String, cont
     val intentVencimiento = Intent(context, NotificacionReceiver::class.java).apply {
         putExtra("productoNombre", productoNombre)
         putExtra("mensaje", "¡Este producto vence hoy!")
+        putExtra("tipoAlerta", "hoy")
     }
     val pendingIntentVencimiento = PendingIntent.getBroadcast(
         context, System.currentTimeMillis().toInt(), intentVencimiento,
@@ -47,6 +48,7 @@ fun programarNotificacion(productoNombre: String, fechaVencimiento: String, cont
     val intentSemanaAntes = Intent(context, NotificacionReceiver::class.java).apply {
         putExtra("productoNombre", productoNombre)
         putExtra("mensaje", "¡Este producto vence esta semana!")
+        putExtra("tipoAlerta", "semana")
     }
     val pendingIntentSemanaAntes = PendingIntent.getBroadcast(
         context, System.currentTimeMillis().toInt() + 1, intentSemanaAntes,

@@ -51,7 +51,7 @@ class ProductoAdapter(
         }
         txtCategoria.text = detalleInventario
         txtFechaVencimiento.text = "Vence: ${producto.fechaVencimiento}"
-        imgIcono.setImageResource(obtenerIcono(producto.categoria))
+        imgIcono.setImageResource(obtenerIconoCategoria(producto.categoria))
 
         val diasRestantes = calcularDiasRestantes(producto.fechaVencimiento)
 
@@ -85,22 +85,6 @@ class ProductoAdapter(
         return view
     }
 
-    private fun obtenerIcono(categoria: String): Int {
-        val normalizada = Normalizer.normalize(categoria.trim().lowercase(), Normalizer.Form.NFD)
-            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
-        return when (normalizada) {
-            "carnes y proteinas" -> R.drawable.ic_proteina
-            "aceites y condimentos" -> R.drawable.ic_condimentos
-            "granos y cereales" -> R.drawable.ic_granos
-            "enlatados" -> R.drawable.ic_enlatados
-            "salsas y aderezos" -> R.drawable.ic_aderezos
-            "frutas y verduras" -> R.drawable.ic_vegetales
-            "snacks" -> R.drawable.ic_snacks
-            "otros..." -> R.drawable.ic_otros
-            else -> R.drawable.ic_todos
-        }
-    }
-
     fun updateList(newList: List<Producto>) {
         productos.clear()
         productos.addAll(newList)
@@ -108,14 +92,60 @@ class ProductoAdapter(
     }
 }
 
-internal fun calcularDiasRestantes(fechaVencimientoStr: String): Long {
+internal fun obtenerIconoCategoria(categoria: String): Int {
+    val normalizada = Normalizer.normalize(categoria.trim().lowercase(), Normalizer.Form.NFD)
+        .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+    return when (normalizada) {
+        "carnes y proteinas" -> R.drawable.ic_proteina
+        "aceites y condimentos" -> R.drawable.ic_condimentos
+        "granos y cereales" -> R.drawable.ic_granos
+        "enlatados" -> R.drawable.ic_enlatados
+        "salsas y aderezos" -> R.drawable.ic_aderezos
+        "frutas y verduras" -> R.drawable.ic_vegetales
+        "snacks" -> R.drawable.ic_snacks
+        "otros..." -> R.drawable.ic_otros
+        else -> R.drawable.ic_todos
+    }
+}
+
+internal fun calcularDiasRestantes(
+    fechaVencimientoStr: String,
+    hoy: LocalDate = LocalDate.now()
+): Long {
     return try {
         val formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
-        val fechaVencimiento = LocalDate.parse(fechaVencimientoStr, formatter)
-        ChronoUnit.DAYS.between(LocalDate.now(), fechaVencimiento)
+        val fechaVencimiento = LocalDate.parse(fechaVencimientoStr.trim(), formatter)
+        ChronoUnit.DAYS.between(hoy, fechaVencimiento)
     } catch (_: Exception) {
-        0L
+        Long.MAX_VALUE
     }
+}
+
+/**
+ * Ordena productos dando prioridad a:
+ * 1) Vencidos (<= 0 días),
+ * 2) Pronto a vencer (1..7 días),
+ * 3) Normales (> 7 días),
+ * siempre priorizando los que tienen menor tiempo restante.
+ */
+internal fun ordenarPorPrioridadVencimiento(
+    productos: List<Producto>,
+    hoy: LocalDate = LocalDate.now()
+): List<Producto> {
+    return productos.sortedWith(
+        compareBy<Producto>(
+            { producto ->
+                val dias = calcularDiasRestantes(producto.fechaVencimiento, hoy)
+                when {
+                    dias <= 0L -> 0
+                    dias in 1L..7L -> 1
+                    else -> 2
+                }
+            },
+            { producto -> calcularDiasRestantes(producto.fechaVencimiento, hoy) },
+            { producto -> producto.nombre.trim().lowercase() }
+        )
+    )
 }
 
 class ProductoRecyclerAdapter(
@@ -129,6 +159,7 @@ class ProductoRecyclerAdapter(
         val imgStatus: ImageView = view.findViewById(R.id.imgStatus)
         val tvDiasBadge: TextView = view.findViewById(R.id.tvDiasBadge)
         val badgeEstado: LinearLayout = view.findViewById(R.id.badgeEstado)
+        val imgCategoria: ImageView = view.findViewById(R.id.imgCategoriaVencimiento)
         val divider: View = view.findViewById(R.id.divider)
     }
 
@@ -143,6 +174,7 @@ class ProductoRecyclerAdapter(
         val context = holder.itemView.context
 
         holder.txtNombre.text = producto.nombre
+        holder.imgCategoria.setImageResource(obtenerIconoCategoria(producto.categoria))
         val fechaTexto = buildString {
             append("Vence: ${producto.fechaVencimiento} • Cant: ${producto.cantidad.coerceAtLeast(1)}")
             if (producto.lote.isNotBlank()) {

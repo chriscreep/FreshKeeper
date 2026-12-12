@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
@@ -12,8 +13,6 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.ListenerRegistration
 
 class estado_productos_fragment : Fragment() {
 
@@ -22,6 +21,7 @@ class estado_productos_fragment : Fragment() {
         const val FILTRO_PROXIMOS = "proximos"
         const val FILTRO_VIGENTES = "vigentes"
         const val FILTRO_TODOS = "todos"
+        private const val PAGE_SIZE = 10
 
         fun newInstance(filtro: String): estado_productos_fragment {
             return estado_productos_fragment().apply {
@@ -29,9 +29,6 @@ class estado_productos_fragment : Fragment() {
             }
         }
     }
-
-    private val db = FirebaseFirestore.getInstance()
-    private var productosListener: ListenerRegistration? = null
 
     private lateinit var listView: ListView
     private lateinit var emptyLayout: LinearLayout
@@ -42,10 +39,13 @@ class estado_productos_fragment : Fragment() {
     private lateinit var tabProximos: TextView
     private lateinit var tabVigentes: TextView
     private lateinit var tabTodos: TextView
+    private lateinit var btnCargarMas: Button
 
     private var adapter: ProductoAdapter? = null
     private var todosLosProductos: List<Producto> = emptyList()
+    private var filtradosActuales: List<Producto> = emptyList()
     private var filtroActual: String = FILTRO_PROXIMOS
+    private var limiteVisible: Int = PAGE_SIZE
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -76,9 +76,19 @@ class estado_productos_fragment : Fragment() {
             parentFragmentManager.popBackStack()
         }
 
+        val footerView = layoutInflater.inflate(R.layout.item_cargar_mas, listView, false)
+        btnCargarMas = footerView.findViewById(R.id.btnCargarMas)
+        btnCargarMas.visibility = View.GONE
+        listView.addFooterView(footerView, null, false)
+
         val nuevoAdapter = ProductoAdapter(requireContext(), mutableListOf())
         adapter = nuevoAdapter
         listView.adapter = nuevoAdapter
+
+        btnCargarMas.setOnClickListener {
+            limiteVisible += PAGE_SIZE
+            actualizarPaginaVisible()
+        }
 
         listView.setOnItemClickListener { _, _, position, _ ->
             val item = adapter?.getItem(position) as? Producto ?: return@setOnItemClickListener
@@ -126,19 +136,19 @@ class estado_productos_fragment : Fragment() {
             return
         }
 
-        productosListener = db.collection("usuarios")
-            .document(uid)
-            .collection("productos")
-            .addSnapshotListener { snapshot, error ->
-                if (!isAdded) return@addSnapshotListener
-                if (error != null || snapshot == null) {
-                    Toast.makeText(requireContext(), "Error al cargar productos", Toast.LENGTH_SHORT).show()
-                    return@addSnapshotListener
-                }
-
-                todosLosProductos = PapeleraPolicy.depurarVencidosDe15Dias(snapshot)
+        InventoryRepository.obtenerProductos(
+            uid = uid,
+            onSuccess = { productos ->
+                if (!isAdded) return@obtenerProductos
+                todosLosProductos = productos
                 aplicarFiltro()
+            },
+            onError = {
+                if (isAdded) {
+                    Toast.makeText(requireContext(), "Error al cargar productos", Toast.LENGTH_SHORT).show()
+                }
             }
+        )
     }
 
     private fun actualizarTabs() {
@@ -176,13 +186,15 @@ class estado_productos_fragment : Fragment() {
                 calcularDiasRestantes(it.fechaVencimiento) > 7L
             }
             else -> todosLosProductos
-        }.sortedBy { calcularDiasRestantes(it.fechaVencimiento) }
+        }
+        filtradosActuales = ordenarPorPrioridadVencimiento(filtrados)
+        limiteVisible = PAGE_SIZE
+        actualizarPaginaVisible()
 
-        adapter?.updateList(filtrados)
         tvContadorEstado.text =
-            if (filtrados.size == 1) "1 producto" else "${filtrados.size} productos"
+            if (filtradosActuales.size == 1) "1 producto" else "${filtradosActuales.size} productos"
 
-        if (filtrados.isEmpty()) {
+        if (filtradosActuales.isEmpty()) {
             listView.visibility = View.GONE
             emptyLayout.visibility = View.VISIBLE
             when (filtroActual) {
@@ -205,8 +217,15 @@ class estado_productos_fragment : Fragment() {
         }
     }
 
-    override fun onDestroyView() {
-        super.onDestroyView()
-        productosListener?.remove()
+    private fun actualizarPaginaVisible() {
+        val visibles = filtradosActuales.take(limiteVisible)
+        adapter?.updateList(visibles)
+        val restantes = (filtradosActuales.size - visibles.size).coerceAtLeast(0)
+        if (restantes > 0) {
+            btnCargarMas.visibility = View.VISIBLE
+            btnCargarMas.text = "Cargar más ($restantes restantes)"
+        } else {
+            btnCargarMas.visibility = View.GONE
+        }
     }
 }

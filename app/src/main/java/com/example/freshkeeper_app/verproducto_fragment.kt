@@ -165,6 +165,7 @@ class verproducto_fragment : Fragment() {
                 .document(docId)
                 .update(updatedData as Map<String, Any>)
                 .addOnSuccessListener {
+                    InventoryRepository.invalidarCache()
                     if (!isAdded) return@addOnSuccessListener
 
                     Toast.makeText(safeContext, "Producto actualizado", Toast.LENGTH_SHORT).show()
@@ -263,6 +264,7 @@ class verproducto_fragment : Fragment() {
             .document(docId)
             .delete()
             .addOnSuccessListener {
+                InventoryRepository.invalidarCache()
                 val msg = when (tipoHistorial) {
                     "consumido" -> "Registrado como consumido"
                     "desperdiciado" -> "Registrado como desperdiciado"

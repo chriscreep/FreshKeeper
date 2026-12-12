@@ -6,6 +6,7 @@ import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -19,6 +20,10 @@ import java.text.Normalizer
 
 class productos_fragment : Fragment() {
 
+    companion object {
+        private const val PAGE_SIZE = 10
+    }
+
     private lateinit var listView: ListView
     private lateinit var searchEditText: EditText
     private lateinit var btnClearSearch: ImageView
@@ -26,12 +31,14 @@ class productos_fragment : Fragment() {
     private lateinit var tvEmptyTitle: TextView
     private lateinit var tvEmptySubtitle: TextView
     private lateinit var tvSubtituloProductos: TextView
+    private lateinit var btnCargarMas: Button
 
     private var adapter: ProductoAdapter? = null
     private var listaProductos = mutableListOf<Producto>()
     private var listaActual = mutableListOf<Producto>()
     private var categoriaFiltro: String? = null
     private var categoriaSeleccionada: LinearLayout? = null
+    private var limiteVisible: Int = PAGE_SIZE
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -50,6 +57,46 @@ class productos_fragment : Fragment() {
         tvEmptyTitle = view.findViewById(R.id.tvEmptyTitle)
         tvEmptySubtitle = view.findViewById(R.id.tvEmptySubtitle)
         tvSubtituloProductos = view.findViewById(R.id.tvSubtituloProductos)
+
+        val footerView = layoutInflater.inflate(R.layout.item_cargar_mas, listView, false)
+        btnCargarMas = footerView.findViewById(R.id.btnCargarMas)
+        btnCargarMas.visibility = View.GONE
+        listView.addFooterView(footerView, null, false)
+
+        val newAdapter = ProductoAdapter(requireContext(), mutableListOf())
+        adapter = newAdapter
+        listView.adapter = newAdapter
+
+        btnCargarMas.setOnClickListener {
+            limiteVisible += PAGE_SIZE
+            actualizarPaginaVisible()
+        }
+
+        listView.setOnItemClickListener { _, _, position, _ ->
+            val productoSeleccionado = adapter?.getItem(position) as? Producto
+                ?: return@setOnItemClickListener
+            val fragment = verproducto_fragment().apply {
+                arguments = Bundle().apply {
+                    putString("docId", productoSeleccionado.docId)
+                    putString("nombre", productoSeleccionado.nombre)
+                    putString("categoria", productoSeleccionado.categoria)
+                    putString("fecha_compra", productoSeleccionado.fechaCompra)
+                    putString("fecha_vencimiento", productoSeleccionado.fechaVencimiento)
+                    putString("lote", productoSeleccionado.lote)
+                    putInt("cantidad", productoSeleccionado.cantidad)
+                }
+            }
+            parentFragmentManager.beginTransaction()
+                .setCustomAnimations(
+                    R.anim.slide_in_up,
+                    R.anim.fade_out,
+                    R.anim.fade_in,
+                    R.anim.slide_out_down
+                )
+                .replace(R.id.frame_container, fragment)
+                .addToBackStack(null)
+                .commit()
+        }
 
         val catTodos = view.findViewById<LinearLayout>(R.id.catTodos)
         val catProteinas = view.findViewById<LinearLayout>(R.id.catProteinas)
@@ -101,7 +148,6 @@ class productos_fragment : Fragment() {
                 .commit()
         }
 
-        val db = FirebaseFirestore.getInstance()
         val currentUser = FirebaseAuth.getInstance().currentUser
 
         if (currentUser == null) {
@@ -111,55 +157,24 @@ class productos_fragment : Fragment() {
 
         val uid = currentUser.uid
 
-        db.collection("usuarios")
-            .document(uid)
-            .collection("productos")
-            .get()
-            .addOnSuccessListener { querySnapshot ->
-                if (!isAdded) return@addOnSuccessListener
-
-                val depurados = PapeleraPolicy.depurarVencidosDe15Dias(querySnapshot)
+        InventoryRepository.obtenerProductos(
+            uid = uid,
+            onSuccess = { depurados ->
+                if (!isAdded) return@obtenerProductos
 
                 listaProductos.clear()
                 listaProductos.addAll(
                     depurados.filter { !PapeleraPolicy.estaEnPapelera(it.fechaVencimiento) }
                 )
 
-                val newAdapter = ProductoAdapter(requireContext(), mutableListOf())
-                adapter = newAdapter
-                listView.adapter = newAdapter
                 aplicarFiltros()
-
-                listView.setOnItemClickListener { _, _, position, _ ->
-                    val productoSeleccionado = listaActual[position]
-                    val fragment = verproducto_fragment().apply {
-                        arguments = Bundle().apply {
-                            putString("docId", productoSeleccionado.docId)
-                            putString("nombre", productoSeleccionado.nombre)
-                            putString("categoria", productoSeleccionado.categoria)
-                            putString("fecha_compra", productoSeleccionado.fechaCompra)
-                            putString("fecha_vencimiento", productoSeleccionado.fechaVencimiento)
-                            putString("lote", productoSeleccionado.lote)
-                            putInt("cantidad", productoSeleccionado.cantidad)
-                        }
-                    }
-                    parentFragmentManager.beginTransaction()
-                        .setCustomAnimations(
-                            R.anim.slide_in_up,
-                            R.anim.fade_out,
-                            R.anim.fade_in,
-                            R.anim.slide_out_down
-                        )
-                        .replace(R.id.frame_container, fragment)
-                        .addToBackStack(null)
-                        .commit()
-                }
-            }
-            .addOnFailureListener { e ->
+            },
+            onError = { e ->
                 if (isAdded) {
                     Toast.makeText(requireContext(), "Error al obtener productos: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
             }
+        )
 
         setupSearch()
     }
@@ -173,16 +188,18 @@ class productos_fragment : Fragment() {
         val query = searchEditText.text.toString().trim().normalizar()
         val targetCat = categoriaFiltro?.normalizar()
 
-        listaActual = listaProductos.filter { producto ->
+        val filtrados = listaProductos.filter { producto ->
             val coincideCategoria = targetCat == null || producto.categoria.normalizar() == targetCat
             val coincideBusqueda = query.isEmpty() ||
                 producto.nombre.normalizar().contains(query) ||
                 producto.categoria.normalizar().contains(query) ||
                 producto.lote.normalizar().contains(query)
             coincideCategoria && coincideBusqueda
-        }.toMutableList()
+        }
+        listaActual = ordenarPorPrioridadVencimiento(filtrados).toMutableList()
+        limiteVisible = PAGE_SIZE
 
-        adapter?.updateList(listaActual)
+        actualizarPaginaVisible()
 
         val total = listaActual.size
         tvSubtituloProductos.text = if (total == 1) "1 producto activo" else "$total productos activos"
@@ -200,6 +217,18 @@ class productos_fragment : Fragment() {
         } else {
             listView.visibility = View.VISIBLE
             emptyLayout.visibility = View.GONE
+        }
+    }
+
+    private fun actualizarPaginaVisible() {
+        val visibles = listaActual.take(limiteVisible)
+        adapter?.updateList(visibles)
+        val restantes = (listaActual.size - visibles.size).coerceAtLeast(0)
+        if (restantes > 0) {
+            btnCargarMas.visibility = View.VISIBLE
+            btnCargarMas.text = "Cargar más ($restantes restantes)"
+        } else {
+            btnCargarMas.visibility = View.GONE
         }
     }
 
