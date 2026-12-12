@@ -5,5 +5,7 @@ data class Producto(
     val nombre: String = "",
     val fechaVencimiento: String,
     val fechaCompra: String,
-    val docId: String = ""
+    val docId: String = "",
+    val lote: String = "",
+    val cantidad: Int = 1
 )

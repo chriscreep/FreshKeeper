@@ -2,27 +2,26 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_selected="true">
         <layer-list>
-            <item>
-                <inset android:insetLeft="2dp" android:insetRight="2dp"
-                    android:insetTop="2dp" android:insetBottom="2dp">
-                    <shape android:shape="oval">
-                        <solid android:color="#30ab3a" />
-                        <size android:width="8dp" android:height="8dp" />
-                    </shape>
-                </inset>
+            <item
+                android:width="18dp"
+                android:height="7dp"
+                android:gravity="center">
+                <shape android:shape="rectangle">
+                    <solid android:color="#1A936F" />
+                    <corners android:radius="4dp" />
+                </shape>
             </item>
         </layer-list>
     </item>
     <item>
         <layer-list>
-            <item>
-                <inset android:insetLeft="2dp" android:insetRight="2dp"
-                    android:insetTop="2dp" android:insetBottom="2dp">
-                    <shape android:shape="oval">
-                        <solid android:color="#D1EED3" />
-                        <size android:width="8dp" android:height="8dp" />
-                    </shape>
-                </inset>
+            <item
+                android:width="7dp"
+                android:height="7dp"
+                android:gravity="center">
+                <shape android:shape="oval">
+                    <solid android:color="#CBE5D8" />
+                </shape>
             </item>
         </layer-list>
     </item>

@@ -6,8 +6,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
+import java.text.Normalizer
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -29,51 +32,63 @@ class ProductoAdapter(
 
         val imgIcono = view.findViewById<ImageView>(R.id.imgIcono)
         val txtNombre = view.findViewById<TextView>(R.id.txtNombre)
+        val txtCategoria = view.findViewById<TextView>(R.id.txtCategoria)
         val txtFechaVencimiento = view.findViewById<TextView>(R.id.txtFechaVencimiento)
-        val imgEstado = view.findViewById<ImageView>(R.id.imgEstado) // El reloj
+        val imgEstado = view.findViewById<ImageView>(R.id.imgEstado)
+        val tvEstadoTexto = view.findViewById<TextView>(R.id.tvEstadoTexto)
+        val badgeEstado = view.findViewById<LinearLayout>(R.id.badgeEstado)
 
         val producto = productos[position]
 
         txtNombre.text = producto.nombre
-        txtFechaVencimiento.text = "Vence el: ${producto.fechaVencimiento}"
+        val catBase = producto.categoria.ifBlank { "Sin categoría" }
+        val detalleInventario = buildString {
+            append(catBase)
+            append(" • Cant: ${producto.cantidad.coerceAtLeast(1)}")
+            if (producto.lote.isNotBlank()) {
+                append(" • Lote: ${producto.lote}")
+            }
+        }
+        txtCategoria.text = detalleInventario
+        txtFechaVencimiento.text = "Vence: ${producto.fechaVencimiento}"
         imgIcono.setImageResource(obtenerIcono(producto.categoria))
 
-        // Lógica del Reloj de Estado
         val diasRestantes = calcularDiasRestantes(producto.fechaVencimiento)
 
         when {
             diasRestantes > 7 -> {
-                // Más de una semana -> VERDE
                 imgEstado.setImageResource(R.drawable.ic_clock_green)
+                badgeEstado.setBackgroundResource(R.drawable.bg_status_chip_fresh)
+                tvEstadoTexto.text = "${diasRestantes}d"
+                tvEstadoTexto.setTextColor(ContextCompat.getColor(context, R.color.status_fresh))
             }
-            diasRestantes in 0..7 -> {
-                // Una semana o menos -> NARANJA
+            diasRestantes in 1..7 -> {
                 imgEstado.setImageResource(R.drawable.ic_clock_orange)
+                badgeEstado.setBackgroundResource(R.drawable.bg_status_chip_soon)
+                tvEstadoTexto.text = if (diasRestantes == 1L) "Mañana" else "${diasRestantes}d"
+                tvEstadoTexto.setTextColor(ContextCompat.getColor(context, R.color.status_soon))
+            }
+            diasRestantes == 0L -> {
+                imgEstado.setImageResource(R.drawable.ic_clock_red)
+                badgeEstado.setBackgroundResource(R.drawable.bg_status_chip_expired)
+                tvEstadoTexto.text = "Hoy"
+                tvEstadoTexto.setTextColor(ContextCompat.getColor(context, R.color.status_expired))
             }
             else -> {
-                // Vencido (negativo) -> ROJO
                 imgEstado.setImageResource(R.drawable.ic_clock_red)
+                badgeEstado.setBackgroundResource(R.drawable.bg_status_chip_expired)
+                tvEstadoTexto.text = "Vencido"
+                tvEstadoTexto.setTextColor(ContextCompat.getColor(context, R.color.status_expired))
             }
         }
 
         return view
     }
 
-    private fun calcularDiasRestantes(fechaVencimientoStr: String): Long {
-        return try {
-            // Asegúrate de que el formato coincida con el que guardas en Firebase (ej: 15/01/2025)
-            val formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
-            val fechaVencimiento = LocalDate.parse(fechaVencimientoStr, formatter)
-            val hoy = LocalDate.now()
-
-            ChronoUnit.DAYS.between(hoy, fechaVencimiento)
-        } catch (e: Exception) {
-            0L // Si hay error de formato, lo trata como hoy
-        }
-    }
     private fun obtenerIcono(categoria: String): Int {
-        return when (categoria.trim().lowercase()) {
-
+        val normalizada = Normalizer.normalize(categoria.trim().lowercase(), Normalizer.Form.NFD)
+            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+        return when (normalizada) {
             "carnes y proteinas" -> R.drawable.ic_proteina
             "aceites y condimentos" -> R.drawable.ic_condimentos
             "granos y cereales" -> R.drawable.ic_granos
@@ -82,11 +97,9 @@ class ProductoAdapter(
             "frutas y verduras" -> R.drawable.ic_vegetales
             "snacks" -> R.drawable.ic_snacks
             "otros..." -> R.drawable.ic_otros
-
             else -> R.drawable.ic_todos
         }
     }
-
 
     fun updateList(newList: List<Producto>) {
         productos.clear()
@@ -95,22 +108,31 @@ class ProductoAdapter(
     }
 }
 
+internal fun calcularDiasRestantes(fechaVencimientoStr: String): Long {
+    return try {
+        val formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+        val fechaVencimiento = LocalDate.parse(fechaVencimientoStr, formatter)
+        ChronoUnit.DAYS.between(LocalDate.now(), fechaVencimiento)
+    } catch (_: Exception) {
+        0L
+    }
+}
 
-
-// Este adaptador es exclusivo para el RecyclerView de la Home
 class ProductoRecyclerAdapter(
     private val productos: List<Producto>,
     private val onItemClick: (Producto) -> Unit
 ) : RecyclerView.Adapter<ProductoRecyclerAdapter.ProductoViewHolder>() {
 
-    // ViewHolder para gestionar la vista de cada item
     class ProductoViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val txtNombre: TextView = view.findViewById(R.id.itemName)
         val txtFechaVencimiento: TextView = view.findViewById(R.id.itemDate)
+        val imgStatus: ImageView = view.findViewById(R.id.imgStatus)
+        val tvDiasBadge: TextView = view.findViewById(R.id.tvDiasBadge)
+        val badgeEstado: LinearLayout = view.findViewById(R.id.badgeEstado)
+        val divider: View = view.findViewById(R.id.divider)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ProductoViewHolder {
-        // Inflamos el layout item_vencimiento que diseñaste para la Home
         val view = LayoutInflater.from(parent.context)
             .inflate(R.layout.item_vencimiento, parent, false)
         return ProductoViewHolder(view)
@@ -118,11 +140,40 @@ class ProductoRecyclerAdapter(
 
     override fun onBindViewHolder(holder: ProductoViewHolder, position: Int) {
         val producto = productos[position]
+        val context = holder.itemView.context
 
         holder.txtNombre.text = producto.nombre
-        holder.txtFechaVencimiento.text = "Vence el: ${producto.fechaVencimiento}"
+        val fechaTexto = buildString {
+            append("Vence: ${producto.fechaVencimiento} • Cant: ${producto.cantidad.coerceAtLeast(1)}")
+            if (producto.lote.isNotBlank()) {
+                append(" • Lote: ${producto.lote}")
+            }
+        }
+        holder.txtFechaVencimiento.text = fechaTexto
 
-        // Manejo del clic para navegar al detalle del producto
+        val dias = calcularDiasRestantes(producto.fechaVencimiento)
+        when {
+            dias <= 0L -> {
+                holder.imgStatus.setImageResource(R.drawable.ic_clock_red)
+                holder.badgeEstado.setBackgroundResource(R.drawable.bg_status_chip_expired)
+                holder.tvDiasBadge.text = if (dias == 0L) "Hoy" else "Vencido"
+                holder.tvDiasBadge.setTextColor(ContextCompat.getColor(context, R.color.status_expired))
+            }
+            dias == 1L -> {
+                holder.imgStatus.setImageResource(R.drawable.ic_clock_orange)
+                holder.badgeEstado.setBackgroundResource(R.drawable.bg_status_chip_soon)
+                holder.tvDiasBadge.text = "Mañana"
+                holder.tvDiasBadge.setTextColor(ContextCompat.getColor(context, R.color.status_soon))
+            }
+            else -> {
+                holder.imgStatus.setImageResource(R.drawable.ic_clock_orange)
+                holder.badgeEstado.setBackgroundResource(R.drawable.bg_status_chip_soon)
+                holder.tvDiasBadge.text = "En ${dias}d"
+                holder.tvDiasBadge.setTextColor(ContextCompat.getColor(context, R.color.status_soon))
+            }
+        }
+
+        holder.divider.visibility = if (position == productos.lastIndex) View.GONE else View.VISIBLE
         holder.itemView.setOnClickListener { onItemClick(producto) }
     }
 

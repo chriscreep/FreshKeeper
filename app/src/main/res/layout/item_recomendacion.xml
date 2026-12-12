@@ -3,9 +3,10 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:layout_margin="8dp"
-    app:cardCornerRadius="12dp"
-    app:cardElevation="4dp">
+    android:layout_margin="4dp"
+    app:cardBackgroundColor="@color/bg_screen"
+    app:cardCornerRadius="16dp"
+    app:cardElevation="2dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -15,23 +16,36 @@
         <ImageView
             android:id="@+id/ivRecomendacion"
             android:layout_width="match_parent"
-            android:layout_height="110dp"
-            android:layout_weight="3"
+            android:layout_height="0dp"
+            android:layout_weight="1.35"
+            android:contentDescription="Consejo de conservación"
             android:scaleType="centerCrop"
             android:src="@android:drawable/ic_menu_gallery" />
 
-        <TextView
-            android:id="@+id/tvFrase"
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="53dp"
+            android:layout_height="0dp"
             android:layout_weight="1"
-            android:fontFamily="@font/cabincondensed_medium"
             android:gravity="center"
-            android:padding="12dp"
-            android:text="Consejo aquí"
-            android:textColor="#333333"
-            android:textSize="11sp" />
+            android:orientation="vertical"
+            android:paddingStart="14dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="10dp">
+
+            <TextView
+                android:id="@+id/tvFrase"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="@font/cabincondensed_medium"
+                android:gravity="center"
+                android:lineSpacingExtra="2dp"
+                android:maxLines="3"
+                android:text="Consejo aquí"
+                android:textColor="@color/text_primary"
+                android:textSize="14sp" />
+        </LinearLayout>
     </LinearLayout>
 
 </androidx.cardview.widget.CardView>
-

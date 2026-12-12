@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="green">#167A5C</color>
+    <color name="green_primary">#22A880</color>
+    <color name="green_dark">#0F4F3C</color>
+    <color name="green_soft">#1A3026</color>
+    <color name="green_border">#2B4E3E</color>
+    <color name="darkblue">#6EC3D9</color>
+    <color name="cremita">#1D2A24</color>
+    <color name="crema">#28241C</color>
+
+    <color name="bg_screen">#0E1713</color>
+    <color name="bg_card">#17241E</color>
+    <color name="text_primary">#EDF5F0</color>
+    <color name="text_secondary">#A6BEB1</color>
+    <color name="text_hint">#728B7E</color>
+    <color name="divider_soft">#26382F</color>
+
+    <color name="status_fresh">#26B88C</color>
+    <color name="status_fresh_bg">#163327</color>
+    <color name="status_soon">#F59E0B</color>
+    <color name="status_soon_bg">#362614</color>
+    <color name="status_expired">#EF5350</color>
+    <color name="status_expired_bg">#3A1B1D</color>
+
+    <color name="icon_tint">#FFFFFFFF</color>
+    <color name="icon_tint_secondary">#FFFFFFFF</color>
+    <color name="icon_tint_delete">#FFFFFFFF</color>
+    <color name="icon_tint_warning">#FFFFFFFF</color>
+    <color name="category_icon_tint">#FFFFFFFF</color>
+</resources>

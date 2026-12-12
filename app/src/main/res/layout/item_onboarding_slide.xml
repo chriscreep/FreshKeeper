@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintWidth_max="@dimen/auth_max_width">
+
+        <!-- Tarjeta con la foto / ilustración -->
+        <androidx.cardview.widget.CardView
+            android:id="@+id/cardSlideImage"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_marginTop="8dp"
+            app:cardBackgroundColor="@color/green_soft"
+            app:cardCornerRadius="26dp"
+            app:cardElevation="6dp"
+            app:layout_constraintBottom_toTopOf="@+id/tvSlideTag"
+            app:layout_constraintDimensionRatio="4:3"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintHeight_max="280dp"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintVertical_chainStyle="packed">
+
+            <ImageView
+                android:id="@+id/ivSlideImage"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="Ilustración FreshKeeper"
+                android:scaleType="centerCrop"
+                android:src="@drawable/canasta" />
+        </androidx.cardview.widget.CardView>
+
+        <TextView
+            android:id="@+id/tvSlideTag"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:background="@drawable/bg_status_chip_fresh"
+            android:fontFamily="@font/cabincondensed_medium"
+            android:paddingStart="14dp"
+            android:paddingTop="5dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="5dp"
+            android:text="1 • Organiza"
+            android:textColor="@color/green_dark"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            app:layout_constraintBottom_toTopOf="@+id/tvSlideTitle"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/cardSlideImage" />
+
+        <TextView
+            android:id="@+id/tvSlideTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:fontFamily="@font/lilitaone"
+            android:gravity="center"
+            android:text="Controla tu despensa fácilmente"
+            android:textColor="@color/text_primary"
+            android:textSize="25sp"
+            app:layout_constraintBottom_toTopOf="@+id/tvSlideDesc"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/tvSlideTag" />
+
+        <TextView
+            android:id="@+id/tvSlideDesc"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:fontFamily="@font/cabincondensed_medium"
+            android:gravity="center"
+            android:lineSpacingExtra="3dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:text="Registra tus alimentos por categoría o escanea su código de barras para saber exactamente qué tienes en casa."
+            android:textColor="@color/text_secondary"
+            android:textSize="16sp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/tvSlideTitle" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

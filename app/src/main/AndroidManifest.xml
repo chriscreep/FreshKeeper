@@ -2,10 +2,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
         android:allowBackup="true"
@@ -25,12 +30,20 @@
             tools:ignore="WrongManifestParent">
         </receiver>
 
+        <activity android:name=".BarcodeScannerActivity" android:exported="false"
+            android:theme="@style/Theme.AppCompat.NoActionBar" />
         <activity android:name=".recuperacioncontra" android:exported="false" />
         <activity android:name=".home_activity" android:exported="false" />
         <activity android:name=".registrar_activity" android:exported="false" />
         <activity android:name=".login_activity" android:exported="false" />
+        <activity android:name=".OnboardingActivity" android:exported="false" />
         <activity
             android:name=".MainActivity"
+            android:exported="false"
+            android:fitsSystemWindows="false"
+            android:theme="@style/Theme.FreshKeeper_app" />
+        <activity
+            android:name=".SplashActivity"
             android:exported="true"
             android:fitsSystemWindows="false"
             android:theme="@style/Theme.FreshKeeper_app">
@@ -39,6 +52,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>

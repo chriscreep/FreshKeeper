@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Scan corners -->
+    <path
+        android:pathData="M3,7V5C3,3.9 3.9,3 5,3H7"
+        android:strokeWidth="2"
+        android:strokeColor="@color/icon_tint"
+        android:fillColor="#00000000"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M17,3H19C20.1,3 21,3.9 21,5V7"
+        android:strokeWidth="2"
+        android:strokeColor="@color/icon_tint"
+        android:fillColor="#00000000"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M21,17V19C21,20.1 20.1,21 19,21H17"
+        android:strokeWidth="2"
+        android:strokeColor="@color/icon_tint"
+        android:fillColor="#00000000"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M7,21H5C3.9,21 3,20.1 3,19V17"
+        android:strokeWidth="2"
+        android:strokeColor="@color/icon_tint"
+        android:fillColor="#00000000"
+        android:strokeLineCap="round" />
+    <!-- Barcode lines -->
+    <path
+        android:pathData="M7,8V16"
+        android:strokeWidth="1.5"
+        android:strokeColor="@color/icon_tint"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M9.5,8V16"
+        android:strokeWidth="1"
+        android:strokeColor="@color/icon_tint"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M12,8V16"
+        android:strokeWidth="2"
+        android:strokeColor="@color/icon_tint"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M14.5,8V16"
+        android:strokeWidth="1"
+        android:strokeColor="@color/icon_tint"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M17,8V16"
+        android:strokeWidth="1.5"
+        android:strokeColor="@color/icon_tint"
+        android:fillColor="#00000000" />
+</vector>

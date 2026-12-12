@@ -10,6 +10,8 @@ import java.util.*
 
 @SuppressLint("ScheduleExactAlarm")
 fun programarNotificacion(productoNombre: String, fechaVencimiento: String, context: Context) {
+    if (!AppSettings.areNotificationsEnabled(context)) return
+
     val formato = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
     val fechaVencimientoDate = formato.parse(fechaVencimiento) ?: return
 

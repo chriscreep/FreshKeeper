@@ -10,18 +10,28 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import java.text.Normalizer
 
 class productos_fragment : Fragment() {
 
     private lateinit var listView: ListView
     private lateinit var searchEditText: EditText
-    private lateinit var adapter: ProductoAdapter
+    private lateinit var btnClearSearch: ImageView
+    private lateinit var emptyLayout: LinearLayout
+    private lateinit var tvEmptyTitle: TextView
+    private lateinit var tvEmptySubtitle: TextView
+    private lateinit var tvSubtituloProductos: TextView
+
+    private var adapter: ProductoAdapter? = null
     private var listaProductos = mutableListOf<Producto>()
     private var listaActual = mutableListOf<Producto>()
+    private var categoriaFiltro: String? = null
+    private var categoriaSeleccionada: LinearLayout? = null
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -33,7 +43,15 @@ class productos_fragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        listView = view.findViewById(R.id.listview)
+        searchEditText = view.findViewById(R.id.txtcorreoelectronico2)
+        btnClearSearch = view.findViewById(R.id.btnClearSearch)
+        emptyLayout = view.findViewById(R.id.emptyProductsLayout)
+        tvEmptyTitle = view.findViewById(R.id.tvEmptyTitle)
+        tvEmptySubtitle = view.findViewById(R.id.tvEmptySubtitle)
+        tvSubtituloProductos = view.findViewById(R.id.tvSubtituloProductos)
 
+        val catTodos = view.findViewById<LinearLayout>(R.id.catTodos)
         val catProteinas = view.findViewById<LinearLayout>(R.id.catProteinas)
         val catCondimentos = view.findViewById<LinearLayout>(R.id.catCondimentos)
         val catGranos = view.findViewById<LinearLayout>(R.id.catGranos)
@@ -42,76 +60,46 @@ class productos_fragment : Fragment() {
         val catFrutas = view.findViewById<LinearLayout>(R.id.catFrutas)
         val catSnacks = view.findViewById<LinearLayout>(R.id.catSnacks)
         val catOtros = view.findViewById<LinearLayout>(R.id.catOtros)
-        val catTodos = view.findViewById<LinearLayout>(R.id.catTodos)
 
-        catTodos.setOnClickListener {
-            searchEditText.text.clear()
-            marcarCategoriaSeleccionada(catTodos)
-            mostrarTodos()
+        val categoriasMap = listOf(
+            catTodos to null,
+            catProteinas to "Carnes y proteínas",
+            catCondimentos to "Aceites y condimentos",
+            catGranos to "Granos y cereales",
+            catEnlatados to "Enlatados",
+            catAderezos to "Salsas y aderezos",
+            catFrutas to "Frutas y verduras",
+            catSnacks to "Snacks",
+            catOtros to "Otros..."
+        )
+
+        marcarCategoriaSeleccionada(catTodos)
+
+        categoriasMap.forEach { (layout, categoriaNombre) ->
+            layout.setOnClickListener {
+                categoriaFiltro = categoriaNombre
+                marcarCategoriaSeleccionada(layout)
+                aplicarFiltros()
+            }
         }
 
-        catProteinas.setOnClickListener {
+        btnClearSearch.setOnClickListener {
             searchEditText.text.clear()
-            marcarCategoriaSeleccionada(catProteinas)
-            filtrarPorCategoria("carnes y proteinas")
         }
-
-        catCondimentos.setOnClickListener {
-            searchEditText.text.clear()
-            marcarCategoriaSeleccionada(catCondimentos)
-            filtrarPorCategoria("aceites y condimentos")
-        }
-
-        catGranos.setOnClickListener {
-            searchEditText.text.clear()
-            marcarCategoriaSeleccionada(catGranos)
-            filtrarPorCategoria("granos y cereales")
-        }
-
-        catEnlatados.setOnClickListener {
-            searchEditText.text.clear()
-            marcarCategoriaSeleccionada(catEnlatados)
-            filtrarPorCategoria("enlatados")
-        }
-
-        catAderezos.setOnClickListener {
-            searchEditText.text.clear()
-            marcarCategoriaSeleccionada(catAderezos)
-            filtrarPorCategoria("Salsas y aderezos")
-        }
-
-        catFrutas.setOnClickListener {
-            searchEditText.text.clear()
-            marcarCategoriaSeleccionada(catFrutas)
-            filtrarPorCategoria("frutas y verduras")
-        }
-
-        catSnacks.setOnClickListener {
-            searchEditText.text.clear()
-            marcarCategoriaSeleccionada(catSnacks)
-            filtrarPorCategoria("snacks")
-        }
-
-        catOtros.setOnClickListener {
-            searchEditText.text.clear()
-            marcarCategoriaSeleccionada(catOtros)
-            filtrarPorCategoria("otros...")
-        }
-
-
 
         val btnAgregar = view.findViewById<ImageView>(R.id.btniragregar)
         btnAgregar.setOnClickListener {
-            val fragment = Agregarproducto_fragment()
             parentFragmentManager.beginTransaction()
-                .replace(R.id.frame_container, fragment)
+                .setCustomAnimations(
+                    R.anim.slide_in_up,
+                    R.anim.fade_out,
+                    R.anim.fade_in,
+                    R.anim.slide_out_down
+                )
+                .replace(R.id.frame_container, Agregarproducto_fragment())
                 .addToBackStack(null)
                 .commit()
         }
-
-
-        listView = view.findViewById(R.id.listview)
-        searchEditText = view.findViewById(R.id.txtcorreoelectronico2)
 
         val db = FirebaseFirestore.getInstance()
         val currentUser = FirebaseAuth.getInstance().currentUser
@@ -128,31 +116,19 @@ class productos_fragment : Fragment() {
             .collection("productos")
             .get()
             .addOnSuccessListener { querySnapshot ->
-
                 if (!isAdded) return@addOnSuccessListener
 
+                val depurados = PapeleraPolicy.depurarVencidosDe15Dias(querySnapshot)
+
                 listaProductos.clear()
-                for (document in querySnapshot) {
-                    val categoria = document.getString("categoria") ?: ""
-                    val nombre = document.getString("nombre") ?: ""
-                    val fechaCompra = document.getString("fechaCompra") ?: ""
-                    val fechaVencimiento = document.getString("fechaVencimiento") ?: ""
-                    val docId = document.id
+                listaProductos.addAll(
+                    depurados.filter { !PapeleraPolicy.estaEnPapelera(it.fechaVencimiento) }
+                )
 
-                    val producto = Producto(
-                        categoria = categoria,
-                        nombre = nombre,
-                        fechaVencimiento = fechaVencimiento,
-                        fechaCompra = fechaCompra,
-                        docId = docId
-                    )
-                    listaProductos.add(producto)
-                }
-
-                listaActual = listaProductos.toMutableList()
-
-                adapter = ProductoAdapter(requireContext(), listaActual)
-                listView.adapter = adapter
+                val newAdapter = ProductoAdapter(requireContext(), mutableListOf())
+                adapter = newAdapter
+                listView.adapter = newAdapter
+                aplicarFiltros()
 
                 listView.setOnItemClickListener { _, _, position, _ ->
                     val productoSeleccionado = listaActual[position]
@@ -163,85 +139,99 @@ class productos_fragment : Fragment() {
                             putString("categoria", productoSeleccionado.categoria)
                             putString("fecha_compra", productoSeleccionado.fechaCompra)
                             putString("fecha_vencimiento", productoSeleccionado.fechaVencimiento)
+                            putString("lote", productoSeleccionado.lote)
+                            putInt("cantidad", productoSeleccionado.cantidad)
                         }
                     }
                     parentFragmentManager.beginTransaction()
+                        .setCustomAnimations(
+                            R.anim.slide_in_up,
+                            R.anim.fade_out,
+                            R.anim.fade_in,
+                            R.anim.slide_out_down
+                        )
                         .replace(R.id.frame_container, fragment)
                         .addToBackStack(null)
                         .commit()
                 }
             }
             .addOnFailureListener { e ->
-                Toast.makeText(requireContext(), "Error al obtener productos: ${e.message}", Toast.LENGTH_SHORT).show()
+                if (isAdded) {
+                    Toast.makeText(requireContext(), "Error al obtener productos: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
             }
 
         setupSearch()
     }
 
-
-
-    private fun filtrarPorCategoria(categoria: String) {
-        val target = categoria.trim().lowercase()
-
-        listaActual = listaProductos.filter {
-            it.categoria.trim().lowercase() == target
-        }.toMutableList()
-
-        adapter.updateList(listaActual)
+    private fun String.normalizar(): String {
+        val normalized = Normalizer.normalize(this.trim().lowercase(), Normalizer.Form.NFD)
+        return normalized.replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
     }
 
+    private fun aplicarFiltros() {
+        val query = searchEditText.text.toString().trim().normalizar()
+        val targetCat = categoriaFiltro?.normalizar()
 
+        listaActual = listaProductos.filter { producto ->
+            val coincideCategoria = targetCat == null || producto.categoria.normalizar() == targetCat
+            val coincideBusqueda = query.isEmpty() ||
+                producto.nombre.normalizar().contains(query) ||
+                producto.categoria.normalizar().contains(query) ||
+                producto.lote.normalizar().contains(query)
+            coincideCategoria && coincideBusqueda
+        }.toMutableList()
 
-    private var categoriaSeleccionada: LinearLayout? = null
+        adapter?.updateList(listaActual)
+
+        val total = listaActual.size
+        tvSubtituloProductos.text = if (total == 1) "1 producto activo" else "$total productos activos"
+
+        if (listaActual.isEmpty()) {
+            listView.visibility = View.GONE
+            emptyLayout.visibility = View.VISIBLE
+            if (listaProductos.isEmpty()) {
+                tvEmptyTitle.text = "Tu despensa está vacía"
+                tvEmptySubtitle.text = "Toca el botón + para registrar tu primer alimento y recibir alertas."
+            } else {
+                tvEmptyTitle.text = "Sin resultados"
+                tvEmptySubtitle.text = "No encontramos productos con ese filtro o búsqueda."
+            }
+        } else {
+            listView.visibility = View.VISIBLE
+            emptyLayout.visibility = View.GONE
+        }
+    }
 
     private fun marcarCategoriaSeleccionada(layout: LinearLayout) {
-
+        val root = view ?: return
         val categorias = listOf(
-            requireView().findViewById<LinearLayout>(R.id.catTodos),
-            requireView().findViewById<LinearLayout>(R.id.catProteinas),
-            requireView().findViewById<LinearLayout>(R.id.catCondimentos),
-            requireView().findViewById<LinearLayout>(R.id.catGranos),
-            requireView().findViewById<LinearLayout>(R.id.catEnlatados),
-            requireView().findViewById<LinearLayout>(R.id.catAderezos),
-            requireView().findViewById<LinearLayout>(R.id.catFrutas),
-            requireView().findViewById<LinearLayout>(R.id.catSnacks),
-            requireView().findViewById<LinearLayout>(R.id.catOtros)
+            root.findViewById<LinearLayout>(R.id.catTodos),
+            root.findViewById<LinearLayout>(R.id.catProteinas),
+            root.findViewById<LinearLayout>(R.id.catCondimentos),
+            root.findViewById<LinearLayout>(R.id.catGranos),
+            root.findViewById<LinearLayout>(R.id.catEnlatados),
+            root.findViewById<LinearLayout>(R.id.catAderezos),
+            root.findViewById<LinearLayout>(R.id.catFrutas),
+            root.findViewById<LinearLayout>(R.id.catSnacks),
+            root.findViewById<LinearLayout>(R.id.catOtros)
         )
 
-
         categorias.forEach {
-            it.setBackgroundResource(R.drawable.bg_categoria_normal)
+            it?.setBackgroundResource(R.drawable.bg_categoria_normal)
         }
-
 
         layout.setBackgroundResource(R.drawable.bg_categoria_selected)
         categoriaSeleccionada = layout
     }
 
-    private fun mostrarTodos() {
-        listaActual = listaProductos.toMutableList()
-        adapter.updateList(listaActual)
-    }
-
-
     private fun setupSearch() {
         searchEditText.addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(s: Editable?) {}
-
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-
-                listaActual = if (s.isNullOrEmpty()) {
-                    listaProductos.toMutableList()
-                } else {
-                    listaProductos.filter {
-                        it.nombre.contains(s.toString(), ignoreCase = true) ||
-                                it.categoria.contains(s.toString(), ignoreCase = true)
-                    }.toMutableList()
-                }
-
-                adapter.updateList(listaActual)
+                btnClearSearch.visibility = if (s.isNullOrEmpty()) View.GONE else View.VISIBLE
+                aplicarFiltros()
             }
         })
     }

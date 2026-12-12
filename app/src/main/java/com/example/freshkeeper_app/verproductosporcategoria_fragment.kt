@@ -37,6 +37,10 @@ class verproductosporcategoria_fragment : Fragment() {
         val txtNombreCategoria = view.findViewById<TextView>(R.id.txtnombrecategoria)
         txtNombreCategoria.text = category ?: "Categoría"
 
+        view.findViewById<android.widget.ImageView>(R.id.btnVolverCategoria).setOnClickListener {
+            parentFragmentManager.popBackStack()
+        }
+
         listView = view.findViewById(R.id.listview)
         adapter = ProductoAdapter(requireContext(), productosList)
         listView.adapter = adapter
@@ -58,9 +62,12 @@ class verproductosporcategoria_fragment : Fragment() {
                     val fechaVencimiento = document.getString("fechaVencimiento") ?: ""
                     val fechaCompra = document.getString("fechaCompra") ?: ""
 
+                    val lote = document.getString("lote") ?: ""
+                    val cantidad = (document.getLong("cantidad") ?: 1L).toInt().coerceAtLeast(1)
+
                     android.util.Log.d("Firebase", "Producto encontrado: $nombre - $categoria")
 
-                    val producto = Producto(categoria, nombre, fechaVencimiento, fechaCompra, document.id)
+                    val producto = Producto(categoria, nombre, fechaVencimiento, fechaCompra, document.id, lote, cantidad)
                     productosList.add(producto)
                 }
 

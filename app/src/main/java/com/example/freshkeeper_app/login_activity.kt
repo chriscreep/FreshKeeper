@@ -1,12 +1,18 @@
 package com.example.freshkeeper_app
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.widget.NestedScrollView
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 
@@ -21,7 +27,19 @@ class login_activity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+        )
         setContentView(R.layout.activity_login)
+
+        val scrollLogin = findViewById<NestedScrollView>(R.id.scrollLogin)
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { _, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime()
+            )
+            scrollLogin.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
 
         auth = FirebaseAuth.getInstance()
 
@@ -36,20 +54,20 @@ class login_activity : AppCompatActivity() {
             val contraseña = contraseñaEditText.text.toString().trim()
 
             if (correo.isEmpty() || contraseña.isEmpty()) {
-                Toast.makeText(this, "debe llenar todos los campos", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Debe llenar todos los campos", Toast.LENGTH_SHORT).show()
             } else {
                 iniciarSesion(correo, contraseña)
             }
         }
 
         btnRegistrarse.setOnClickListener {
-            val intent = Intent(this, registrar_activity::class.java)
-            startActivity(intent)
+            startActivity(Intent(this, registrar_activity::class.java))
+            overridePendingTransition(R.anim.slide_in_right, R.anim.fade_out)
         }
 
         txtolvidosucontraseña.setOnClickListener {
-            val intent = Intent(this, recuperacioncontra::class.java)
-            startActivity(intent)
+            startActivity(Intent(this, recuperacioncontra::class.java))
+            overridePendingTransition(R.anim.slide_in_up, R.anim.fade_out)
         }
     }
 
@@ -58,18 +76,15 @@ class login_activity : AppCompatActivity() {
             .addOnCompleteListener(this) { task ->
                 if (task.isSuccessful) {
                     Toast.makeText(this, "Inicio de sesión exitoso", Toast.LENGTH_SHORT).show()
-
-
                     programarAlarmasDesdeFirestore()
-
                     startActivity(Intent(this, home_activity::class.java))
+                    overridePendingTransition(R.anim.fade_in, R.anim.fade_out)
                     finish()
                 } else {
                     Toast.makeText(this, "Error: ${task.exception?.message}", Toast.LENGTH_LONG).show()
                 }
             }
     }
-
 
     private fun programarAlarmasDesdeFirestore() {
         val db = FirebaseFirestore.getInstance()
@@ -88,5 +103,4 @@ class login_activity : AppCompatActivity() {
             Toast.makeText(this, "Error al obtener productos", Toast.LENGTH_SHORT).show()
         }
     }
-
 }

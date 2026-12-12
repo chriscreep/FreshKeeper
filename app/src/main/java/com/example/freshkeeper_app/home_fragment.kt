@@ -10,6 +10,7 @@ import android.text.style.StyleSpan
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
@@ -20,9 +21,9 @@ import com.example.freshkeeper_app.com.example.freshkeeper_app.RecomendacionAdap
 import com.google.android.material.tabs.TabLayoutMediator
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Locale
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 class home_fragment : Fragment() {
 
@@ -31,16 +32,15 @@ class home_fragment : Fragment() {
 
     private val listaRecomendaciones = listOf(
         Recomendacion("Guarda las papas y cebollas por separado para evitar que se dañen rápido.", R.drawable.bg_food),
-        Recomendacion("Envuelve las hojas verdes en papel absorbente para reducir la humedad." ,R.drawable.bg_food2),
-        Recomendacion("No guardes la leche en la puerta del refrigerador por los cambios de temperatura.",R.drawable.bg_food3),
-        Recomendacion("Conserva los bananos a temperatura ambiente para evitar que se pongan negros.",R.drawable.bg_food4),
-        Recomendacion("Congela el pan en bolsas herméticas para mantener su textura por más tiempo.",R.drawable.bg_food5),
-        Recomendacion("Los cítricos duran más tiempo si se guardan en el cajón inferior del refrigerador.",R.drawable.bg_food6),
-        Recomendacion("Mantén la heladera limpia, así evitas que residuos aceleran la descomposición de alimentos.", R.drawable.bg_food7),
-        Recomendacion("No guardes tomates en la nevera; mantenlos a temperatura ambiente para que conserven sabor.", R.drawable.bg_food8),
+        Recomendacion("Envuelve las hojas verdes en papel absorbente para reducir la humedad.", R.drawable.bg_food2),
+        Recomendacion("No guardes la leche en la puerta del refrigerador por los cambios de temperatura.", R.drawable.bg_food3),
+        Recomendacion("Conserva los bananos a temperatura ambiente para evitar que se pongan negros.", R.drawable.bg_food4),
+        Recomendacion("Congela el pan en bolsas herméticas para mantener su textura por más tiempo.", R.drawable.bg_food5),
+        Recomendacion("Los cítricos duran más tiempo si se guardan en el cajón inferior del refrigerador.", R.drawable.bg_food6),
+        Recomendacion("Mantén la heladera limpia, así evitas que residuos aceleren la descomposición.", R.drawable.bg_food7),
+        Recomendacion("No guardes tomates en la nevera; mantenlos a temperatura ambiente para conservar sabor.", R.drawable.bg_food8),
         Recomendacion("Mantén los huevos en su caja original dentro del refrigerador para mayor duración.", R.drawable.bg_food9),
-        Recomendacion("Guarda los productos lácteos en la parte central del refrigerador, no en la puerta.", R.drawable.bg_food11),
-
+        Recomendacion("Guarda los productos lácteos en la parte central del refrigerador, no en la puerta.", R.drawable.bg_food11)
     )
 
     override fun onCreateView(
@@ -56,17 +56,40 @@ class home_fragment : Fragment() {
         val recyclerView = view.findViewById<RecyclerView>(R.id.rvVencimientos)
         viewPager = view.findViewById(R.id.vpRecomendaciones)
         val tabLayout = view.findViewById<com.google.android.material.tabs.TabLayout>(R.id.tlIndicador)
-        val btnAgregar = view.findViewById<android.widget.Button>(R.id.btnagregar2)
+        val btnAgregar = view.findViewById<android.widget.Button>(R.id.btnAgregarHome)
         val tvMensajeVencimiento = view.findViewById<TextView>(R.id.tvMensajeVencimiento)
+        val emptyVencimientos = view.findViewById<LinearLayout>(R.id.emptyVencimientos)
+        val tvBadgeSemana = view.findViewById<TextView>(R.id.tvBadgeSemana)
+
+        tvBadgeSemana.setOnClickListener {
+            parentFragmentManager.beginTransaction()
+                .setCustomAnimations(
+                    R.anim.slide_in_right,
+                    R.anim.fade_out,
+                    R.anim.fade_in,
+                    R.anim.slide_out_right
+                )
+                .replace(
+                    R.id.frame_container,
+                    estado_productos_fragment.newInstance(estado_productos_fragment.FILTRO_PROXIMOS)
+                )
+                .addToBackStack(null)
+                .commit()
+        }
 
         recyclerView.layoutManager = LinearLayoutManager(requireContext())
 
-        // Carrusel
         viewPager.adapter = RecomendacionAdapter(listaRecomendaciones)
         TabLayoutMediator(tabLayout, viewPager) { _, _ -> }.attach()
 
         btnAgregar.setOnClickListener {
             parentFragmentManager.beginTransaction()
+                .setCustomAnimations(
+                    R.anim.slide_in_up,
+                    R.anim.fade_out,
+                    R.anim.fade_in,
+                    R.anim.slide_out_down
+                )
                 .replace(R.id.frame_container, Agregarproducto_fragment())
                 .addToBackStack(null)
                 .commit()
@@ -89,26 +112,17 @@ class home_fragment : Fragment() {
             .addOnSuccessListener { querySnapshot ->
                 if (!isAdded) return@addOnSuccessListener
 
-                val listaProductos = mutableListOf<Producto>()
+                val listaProductos = PapeleraPolicy.depurarVencidosDe15Dias(querySnapshot)
 
-                for (document in querySnapshot) {
-                    listaProductos.add(
-                        Producto(
-                            categoria = document.getString("categoria") ?: "",
-                            nombre = document.getString("nombre") ?: "",
-                            fechaVencimiento = document.getString("fechaVencimiento") ?: "",
-                            fechaCompra = document.getString("fechaCompra") ?: "",
-                            docId = document.id
-                        )
-                    )
-                }
-
-                // --- NUEVO: FILTRO DE PRODUCTOS POR VENCER ---
                 val productosFinal = productosPorVencer(listaProductos)
 
                 if (productosFinal.isEmpty()) {
-                    tvMensajeVencimiento.text = "No hay productos por vencer esta semana "
+                    tvMensajeVencimiento.text = "No hay productos por vencer esta semana"
+                    recyclerView.visibility = View.GONE
+                    emptyVencimientos.visibility = View.VISIBLE
                 } else {
+                    recyclerView.visibility = View.VISIBLE
+                    emptyVencimientos.visibility = View.GONE
                     actualizarMensajeVencimiento(productosFinal.size)
                 }
 
@@ -118,10 +132,12 @@ class home_fragment : Fragment() {
                     }
             }
             .addOnFailureListener { e ->
-                Toast.makeText(requireContext(), "Error: ${e.message}", Toast.LENGTH_SHORT).show()
+                if (isAdded) {
+                    Toast.makeText(requireContext(), "Error: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
             }
 
-        sliderHandler.postDelayed(sliderRunnable, 10000)
+        sliderHandler.postDelayed(sliderRunnable, 8000)
     }
 
     private val sliderRunnable = object : Runnable {
@@ -129,7 +145,7 @@ class home_fragment : Fragment() {
             if (::viewPager.isInitialized && listaRecomendaciones.isNotEmpty()) {
                 val nextItem = (viewPager.currentItem + 1) % listaRecomendaciones.size
                 viewPager.setCurrentItem(nextItem, true)
-                sliderHandler.postDelayed(this, 10000)
+                sliderHandler.postDelayed(this, 8000)
             }
         }
     }
@@ -140,7 +156,11 @@ class home_fragment : Fragment() {
     }
 
     private fun actualizarMensajeVencimiento(cantidad: Int) {
-        val textoBase = "¡Cocina algo increíble con estos $cantidad alimentos!"
+        val textoBase = if (cantidad == 1) {
+            "¡Cocina algo increíble con este 1 alimento!"
+        } else {
+            "¡Cocina algo increíble con estos $cantidad alimentos!"
+        }
         val spannable = SpannableStringBuilder(textoBase)
 
         val numeroStr = cantidad.toString()
@@ -149,7 +169,7 @@ class home_fragment : Fragment() {
 
         if (inicio != -1) {
             spannable.setSpan(
-                ForegroundColorSpan(Color.parseColor("#FF9800")),
+                ForegroundColorSpan(Color.parseColor("#E67E22")),
                 inicio, fin, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
             )
             spannable.setSpan(
@@ -169,10 +189,18 @@ class home_fragment : Fragment() {
                 putString("categoria", producto.categoria)
                 putString("fecha_compra", producto.fechaCompra)
                 putString("fecha_vencimiento", producto.fechaVencimiento)
+                putString("lote", producto.lote)
+                putInt("cantidad", producto.cantidad)
             }
         }
 
         parentFragmentManager.beginTransaction()
+            .setCustomAnimations(
+                R.anim.slide_in_up,
+                R.anim.fade_out,
+                R.anim.fade_in,
+                R.anim.slide_out_down
+            )
             .replace(R.id.frame_container, fragment)
             .addToBackStack(null)
             .commit()
@@ -180,23 +208,18 @@ class home_fragment : Fragment() {
 }
 
 private fun productosPorVencer(productos: List<Producto>): List<Producto> {
-    val sdf = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
-    val hoy = Calendar.getInstance()
+    val formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+    val hoy = LocalDate.now()
 
-    return productos.filter { producto ->
+    return productos.mapNotNull { producto ->
         try {
-            val fechaV = Calendar.getInstance().apply {
-                time = sdf.parse(producto.fechaVencimiento)!!
-            }
-
-            val diff = fechaV.timeInMillis - hoy.timeInMillis
-            val dias = diff / (1000 * 60 * 60 * 24)
-
-            dias in 0..7
+            val fechaV = LocalDate.parse(producto.fechaVencimiento, formatter)
+            val dias = ChronoUnit.DAYS.between(hoy, fechaV)
+            if (dias in 0..7) producto to dias else null
         } catch (_: Exception) {
-            false
+            null
         }
-    }
+    }.sortedBy { it.second }.map { it.first }
 }
 
 data class Recomendacion(

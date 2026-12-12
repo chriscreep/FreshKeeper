@@ -1,44 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="horizontal"
-    android:padding="8dp"
+    android:background="@drawable/edittext_background"
     android:gravity="center_vertical"
-    android:background="@drawable/edittext_background"     >
+    android:minHeight="@dimen/input_height"
+    android:orientation="horizontal"
+    android:paddingStart="14dp"
+    android:paddingTop="4dp"
+    android:paddingEnd="10dp"
+    android:paddingBottom="4dp">
 
+    <EditText
+        android:id="@+id/editTextFecha"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:background="@android:color/transparent"
+        android:clickable="true"
+        android:ellipsize="end"
+        android:focusable="false"
+        android:fontFamily="@font/cabincondensed_medium"
+        android:gravity="center_vertical"
+        android:hint="Selecciona la fecha (dd/mm/aaaa)"
+        android:inputType="text"
+        android:maxLines="1"
+        android:minHeight="44dp"
+        android:textColor="@color/text_primary"
+        android:textColorHint="@color/text_hint"
+        android:textSize="16sp"
+        tools:ignore="HardcodedText" />
 
-<EditText
-    android:id="@+id/editTextFecha"
-    android:layout_width="0dp"
-    android:layout_weight="1"
-    android:textColor="@color/black"
-    android:layout_height="wrap_content"
-    android:hint="dd/MM/yyyy"
-    android:textSize="16sp"
-    android:inputType="text"
-    android:focusable="false"
-    android:clickable="true"
-    android:background="@android:color/transparent"
-    android:padding="8dp"
-    android:gravity="center_vertical"/>
+    <ImageView
+        android:id="@+id/btnClear"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:contentDescription="Limpiar fecha"
+        android:focusable="true"
+        android:padding="6dp"
+        android:src="@drawable/ic_clear_gray"
+        android:visibility="gone" />
 
+    <ImageView
+        android:id="@+id/btnCalendar"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:contentDescription="Abrir calendario"
+        android:focusable="true"
+        android:padding="7dp"
+        android:src="@drawable/ic_calendar_green" />
 
-<ImageView
-android:id="@+id/btnClear"
-android:layout_width="wrap_content"
-android:layout_height="wrap_content"
-android:padding="8dp"
-android:src="@drawable/ic_quitar"
-android:visibility="gone" />
-
-
-<ImageView
-android:id="@+id/btnCalendar"
-android:layout_width="wrap_content"
-android:layout_height="wrap_content"
-android:padding="8dp"
-android:src="@drawable/ic_calendario"
-    />
-    </LinearLayout>
+</LinearLayout>

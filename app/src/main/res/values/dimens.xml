@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="screen_horizontal_padding">20dp</dimen>
+    <dimen name="card_horizontal_margin">16dp</dimen>
+    <dimen name="card_corner_radius">20dp</dimen>
+    <dimen name="button_height">54dp</dimen>
+    <dimen name="input_height">54dp</dimen>
+    <dimen name="auth_max_width">420dp</dimen>
+    <dimen name="content_max_width">560dp</dimen>
+    <dimen name="hero_image_size">180dp</dimen>
+    <dimen name="auth_avatar_size">116dp</dimen>
+    <dimen name="header_title_size">25sp</dimen>
+    <dimen name="welcome_title_size">28sp</dimen>
+</resources>
+

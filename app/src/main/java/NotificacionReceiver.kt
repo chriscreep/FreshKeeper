@@ -12,6 +12,8 @@ import androidx.core.app.NotificationCompat
 
 class NotificacionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (!AppSettings.areNotificationsEnabled(context)) return
+
         val productoNombre = intent.getStringExtra("productoNombre") ?: "Producto"
         val mensaje = intent.getStringExtra("mensaje") ?: "Revisa tu producto en FreshKeeper"
 
