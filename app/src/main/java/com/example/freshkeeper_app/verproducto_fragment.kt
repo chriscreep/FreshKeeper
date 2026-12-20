@@ -158,17 +158,18 @@ class verproducto_fragment : Fragment() {
 
             btnGuardar.isEnabled = false
 
-            FirebaseFirestore.getInstance()
-                .collection("usuarios")
-                .document(uid)
-                .collection("productos")
-                .document(docId)
-                .update(updatedData as Map<String, Any>)
-                .addOnSuccessListener {
-                    InventoryRepository.invalidarCache()
-                    if (!isAdded) return@addOnSuccessListener
+            InventoryRepository.actualizarProducto(
+                uid = uid,
+                docId = docId,
+                updatedData = updatedData,
+                onSuccess = {
+                    if (!isAdded) return@actualizarProducto
 
                     Toast.makeText(safeContext, "Producto actualizado", Toast.LENGTH_SHORT).show()
+
+                    try {
+                        programarNotificacion(nuevoNombre, nuevaFechaVencimiento, safeContext, nuevaCategoria)
+                    } catch (_: Exception) { }
 
                     safeFragmentManager.beginTransaction()
                         .setCustomAnimations(
@@ -181,12 +182,13 @@ class verproducto_fragment : Fragment() {
                     safeActivity
                         .findViewById<BottomNavigationView>(R.id.bottomNavigationView)
                         ?.selectedItemId = R.id.navigation_add
-                }
-                .addOnFailureListener { e ->
-                    if (!isAdded) return@addOnFailureListener
+                },
+                onError = { e ->
+                    if (!isAdded) return@actualizarProducto
                     btnGuardar.isEnabled = true
                     Toast.makeText(safeContext, "Error al actualizar: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
+            )
         }
 
 
@@ -213,7 +215,7 @@ class verproducto_fragment : Fragment() {
 
         sheetView.findViewById<View>(R.id.opConsumido).setOnClickListener {
             dialog.dismiss()
-            eliminarProducto("consumido")
+            eliminarProducto("vendido")
         }
 
         sheetView.findViewById<View>(R.id.opDesperdiciado).setOnClickListener {
@@ -245,37 +247,33 @@ class verproducto_fragment : Fragment() {
         val uid = currentUser.uid
         val safeContext = requireContext().applicationContext
         val safeFragmentManager = parentFragmentManager
-        val db = FirebaseFirestore.getInstance()
-        val userRef = db.collection("usuarios").document(uid)
-
-        if (tipoHistorial != null) {
-            val registro = hashMapOf(
-                "nombre" to txtNombreProducto.text.toString().trim(),
-                "categoria" to (spinnerCategoria.selectedItem?.toString() ?: ""),
-                "lote" to loteCantidadControls.edtLote.text.toString().trim(),
-                "cantidad" to InventoryFormHelper.readCantidad(loteCantidadControls.edtCantidad),
-                "tipo" to tipoHistorial,
-                "fechaRegistro" to FieldValue.serverTimestamp()
+        val movimiento = tipoHistorial?.let { tipo ->
+            MovimientoInventario(
+                productoId = docId,
+                productoNombre = txtNombreProducto.text.toString().trim(),
+                tipo = tipo,
+                cantidad = InventoryFormHelper.readCantidad(loteCantidadControls.edtCantidad),
+                lote = loteCantidadControls.edtLote.text.toString().trim()
             )
-            userRef.collection("historial_inventario").add(registro)
         }
 
-        userRef.collection("productos")
-            .document(docId)
-            .delete()
-            .addOnSuccessListener {
-                InventoryRepository.invalidarCache()
+        InventoryRepository.eliminarProducto(
+            uid = uid,
+            docId = docId,
+            movimiento = movimiento,
+            onSuccess = {
                 val msg = when (tipoHistorial) {
-                    "consumido" -> "Registrado como consumido"
+                    "vendido", "consumido" -> "Registrado como vendido"
                     "desperdiciado" -> "Registrado como desperdiciado"
                     else -> "Producto eliminado"
                 }
                 Toast.makeText(safeContext, msg, Toast.LENGTH_SHORT).show()
-                if (!isAdded) return@addOnSuccessListener
+                if (!isAdded) return@eliminarProducto
                 safeFragmentManager.popBackStack()
-            }
-            .addOnFailureListener { e ->
+            },
+            onError = { e ->
                 Toast.makeText(safeContext, "Error al eliminar: ${e.message}", Toast.LENGTH_SHORT).show()
             }
+        )
     }
 }

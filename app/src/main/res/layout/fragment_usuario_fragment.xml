@@ -20,6 +20,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_header_curved"
+            android:clipToPadding="false"
             android:paddingStart="24dp"
             android:paddingTop="24dp"
             android:paddingEnd="24dp"
@@ -28,83 +29,96 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent">
 
-            <View
-                android:layout_width="130dp"
-                android:layout_height="130dp"
-                android:layout_marginEnd="-36dp"
-                android:layout_marginTop="-36dp"
-                android:background="@drawable/bg_header_accent_circle"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintTop_toTopOf="parent" />
-
-            <TextView
-                android:id="@+id/tvTituloPerfil"
-                android:layout_width="wrap_content"
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:fontFamily="@font/lilitaone"
-                android:text="Mi Perfil"
-                android:textColor="@color/white"
-                android:textSize="@dimen/header_title_size"
+                app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent" />
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintWidth_max="@dimen/content_max_width">
 
-            <ImageView
-                android:id="@+id/btnAjustesHeader"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="@drawable/bg_pill_white_translucent"
-                android:clickable="true"
-                android:contentDescription="Ajustes"
-                android:focusable="true"
-                android:padding="8dp"
-                android:src="@drawable/ic_settings_white"
-                app:layout_constraintBottom_toBottomOf="@id/tvTituloPerfil"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintTop_toTopOf="@id/tvTituloPerfil" />
+                <Space
+                    android:id="@+id/spacerInicioPerfil"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent" />
 
-            <FrameLayout
-                android:id="@+id/avatarContainer"
-                android:layout_width="96dp"
-                android:layout_height="96dp"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/bg_circle_avatar"
-                android:elevation="4dp"
-                android:padding="18dp"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@id/tvTituloPerfil">
+                <TextView
+                    android:id="@+id/tvTituloPerfil"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_marginEnd="8dp"
+                    android:fontFamily="@font/lilitaone"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="Mi Perfil"
+                    android:textColor="@color/white"
+                    android:textSize="@dimen/header_title_size"
+                    app:layout_constraintBottom_toBottomOf="@id/btnAjustesHeader"
+                    app:layout_constraintEnd_toStartOf="@id/btnAjustesHeader"
+                    app:layout_constraintStart_toEndOf="@id/spacerInicioPerfil"
+                    app:layout_constraintTop_toTopOf="@id/btnAjustesHeader" />
 
                 <ImageView
-                    android:id="@+id/imageView2"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:contentDescription="Avatar de usuario"
-                    android:src="@drawable/ic_user_avatar" />
-            </FrameLayout>
+                    android:id="@+id/btnAjustesHeader"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_pill_white_translucent"
+                    android:clickable="true"
+                    android:contentDescription="Ajustes"
+                    android:focusable="true"
+                    android:padding="8dp"
+                    android:src="@drawable/ic_settings_white"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintTop_toTopOf="parent" />
 
-            <TextView
-                android:id="@+id/txtgmial"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/bg_pill_white_translucent"
-                android:ellipsize="middle"
-                android:fontFamily="@font/cabincondensed_medium"
-                android:gravity="center"
-                android:maxWidth="320dp"
-                android:paddingStart="16dp"
-                android:paddingTop="6dp"
-                android:paddingEnd="16dp"
-                android:paddingBottom="6dp"
-                android:singleLine="true"
-                android:text="usuario@correo.com"
-                android:textColor="@color/white"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@id/avatarContainer" />
+                <FrameLayout
+                    android:id="@+id/avatarContainer"
+                    android:layout_width="92dp"
+                    android:layout_height="92dp"
+                    android:layout_marginTop="16dp"
+                    android:background="@drawable/bg_circle_avatar"
+                    android:elevation="4dp"
+                    android:padding="18dp"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toBottomOf="@id/btnAjustesHeader">
+
+                    <ImageView
+                        android:id="@+id/imageView2"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="Avatar de usuario"
+                        android:src="@drawable/ic_user_avatar" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/txtgmial"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_pill_white_translucent"
+                    android:ellipsize="middle"
+                    android:fontFamily="@font/cabincondensed_medium"
+                    android:gravity="center"
+                    android:maxWidth="320dp"
+                    android:paddingStart="16dp"
+                    android:paddingTop="6dp"
+                    android:paddingEnd="16dp"
+                    android:paddingBottom="6dp"
+                    android:singleLine="true"
+                    android:text="usuario@correo.com"
+                    android:textColor="@color/white"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toBottomOf="@id/avatarContainer" />
+
+            </androidx.constraintlayout.widget.ConstraintLayout>
 
         </androidx.constraintlayout.widget.ConstraintLayout>
 
@@ -150,27 +164,12 @@
                         android:orientation="horizontal">
 
                         <TextView
-                            android:layout_width="0dp"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
                             android:fontFamily="@font/lilitaone"
                             android:text="Mis estadísticas"
                             android:textColor="@color/text_primary"
                             android:textSize="21sp" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:background="@drawable/bg_status_chip_fresh"
-                            android:fontFamily="@font/cabincondensed_medium"
-                            android:paddingStart="10dp"
-                            android:paddingTop="3dp"
-                            android:paddingEnd="10dp"
-                            android:paddingBottom="3dp"
-                            android:text="En vivo"
-                            android:textColor="@color/green"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
                     </LinearLayout>
 
                     <!-- Fila 1 KPI: Total registrados y Vigentes -->

@@ -152,14 +152,11 @@ class Agregarproducto_fragment : Fragment() {
 
             btnAgregar.isEnabled = false
 
-            FirebaseFirestore.getInstance()
-                .collection("usuarios")
-                .document(uid)
-                .collection("productos")
-                .add(productoData)
-                .addOnSuccessListener {
-                    InventoryRepository.invalidarCache()
-                    if (!isAdded) return@addOnSuccessListener
+            InventoryRepository.agregarProducto(
+                uid = uid,
+                productoData = productoData,
+                onSuccess = {
+                    if (!isAdded) return@agregarProducto
 
                     Toast.makeText(safeContext, "Producto agregado correctamente", Toast.LENGTH_SHORT).show()
 
@@ -178,12 +175,13 @@ class Agregarproducto_fragment : Fragment() {
                     try {
                         programarNotificacion(nombreProducto, fechaVencimiento, safeContext, categoria)
                     } catch (_: Exception) { }
-                }
-                .addOnFailureListener { e ->
-                    if (!isAdded) return@addOnFailureListener
+                },
+                onError = { e ->
+                    if (!isAdded) return@agregarProducto
                     btnAgregar.isEnabled = true
                     Toast.makeText(safeContext, "Error al guardar: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
+            )
         }
     }
 

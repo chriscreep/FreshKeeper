@@ -8,13 +8,17 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.LinearSmoothScroller
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import com.example.freshkeeper_app.com.example.freshkeeper_app.RecomendacionAdapter
@@ -28,7 +32,10 @@ import java.time.temporal.ChronoUnit
 class home_fragment : Fragment() {
 
     private lateinit var viewPager: ViewPager2
+    private lateinit var rvVencimientos: RecyclerView
     private val sliderHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val vencimientoHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var totalVencimientos = 0
 
     private val listaRecomendaciones = listOf(
         Recomendacion("Guarda las papas y cebollas por separado para evitar que se dañen rápido.", R.drawable.bg_food),
@@ -53,15 +60,16 @@ class home_fragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val recyclerView = view.findViewById<RecyclerView>(R.id.rvVencimientos)
+        rvVencimientos = view.findViewById(R.id.rvVencimientos)
         viewPager = view.findViewById(R.id.vpRecomendaciones)
         val tabLayout = view.findViewById<com.google.android.material.tabs.TabLayout>(R.id.tlIndicador)
         val btnAgregar = view.findViewById<android.widget.Button>(R.id.btnAgregarHome)
+        val btnVerMasVencimientos = view.findViewById<Button>(R.id.btnVerMasVencimientos)
         val tvMensajeVencimiento = view.findViewById<TextView>(R.id.tvMensajeVencimiento)
         val emptyVencimientos = view.findViewById<LinearLayout>(R.id.emptyVencimientos)
         val tvBadgeSemana = view.findViewById<TextView>(R.id.tvBadgeSemana)
 
-        tvBadgeSemana.setOnClickListener {
+        val abrirProximos: (View) -> Unit = {
             parentFragmentManager.beginTransaction()
                 .setCustomAnimations(
                     R.anim.slide_in_right,
@@ -76,8 +84,23 @@ class home_fragment : Fragment() {
                 .addToBackStack(null)
                 .commit()
         }
+        tvBadgeSemana.setOnClickListener(abrirProximos)
+        btnVerMasVencimientos.setOnClickListener(abrirProximos)
 
-        recyclerView.layoutManager = LinearLayoutManager(requireContext())
+        rvVencimientos.layoutManager = LinearLayoutManager(requireContext())
+        rvVencimientos.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                    vencimientoHandler.removeCallbacks(vencimientoScrollRunnable)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.parent?.requestDisallowInterceptTouchEvent(false)
+                    reiniciarCarruselVencimientos()
+                }
+            }
+            false
+        }
 
         viewPager.adapter = RecomendacionAdapter(listaRecomendaciones)
         TabLayoutMediator(tabLayout, viewPager) { _, _ -> }.attach()
@@ -104,34 +127,45 @@ class home_fragment : Fragment() {
 
         val uid = currentUser.uid
 
-        InventoryRepository.obtenerProductos(
-            uid = uid,
-            onSuccess = { listaProductos ->
-                if (!isAdded) return@obtenerProductos
+        val inventoryViewModel = ViewModelProvider(requireActivity())[InventoryViewModel::class.java]
+        inventoryViewModel.productos.observe(viewLifecycleOwner) { listaProductos ->
+            val productosFinal = productosPorVencer(listaProductos)
+            totalVencimientos = productosFinal.size
 
-                val productosFinal = productosPorVencer(listaProductos)
+            if (productosFinal.isEmpty()) {
+                tvMensajeVencimiento.text = "No hay productos por vencer esta semana"
+                rvVencimientos.visibility = View.GONE
+                btnVerMasVencimientos.visibility = View.GONE
+                emptyVencimientos.visibility = View.VISIBLE
+                vencimientoHandler.removeCallbacks(vencimientoScrollRunnable)
+            } else {
+                rvVencimientos.visibility = View.VISIBLE
+                btnVerMasVencimientos.visibility = View.VISIBLE
+                emptyVencimientos.visibility = View.GONE
+                actualizarMensajeVencimiento(productosFinal.size)
 
-                if (productosFinal.isEmpty()) {
-                    tvMensajeVencimiento.text = "No hay productos por vencer esta semana"
-                    recyclerView.visibility = View.GONE
-                    emptyVencimientos.visibility = View.VISIBLE
+                val params = rvVencimientos.layoutParams
+                params.height = if (productosFinal.size > 3) {
+                    (204 * resources.displayMetrics.density).toInt()
                 } else {
-                    recyclerView.visibility = View.VISIBLE
-                    emptyVencimientos.visibility = View.GONE
-                    actualizarMensajeVencimiento(productosFinal.size)
+                    ViewGroup.LayoutParams.WRAP_CONTENT
                 }
+                rvVencimientos.layoutParams = params
 
-                recyclerView.adapter =
-                    ProductoRecyclerAdapter(productosFinal) { producto ->
-                        abrirDetalleProducto(producto)
-                    }
-            },
-            onError = { e ->
-                if (isAdded) {
-                    Toast.makeText(requireContext(), "Error: ${e.message}", Toast.LENGTH_SHORT).show()
-                }
+                reiniciarCarruselVencimientos()
             }
-        )
+
+            rvVencimientos.adapter =
+                ProductoRecyclerAdapter(productosFinal) { producto ->
+                    abrirDetalleProducto(producto)
+                }
+        }
+        inventoryViewModel.error.observe(viewLifecycleOwner) { msg ->
+            if (!msg.isNullOrBlank()) {
+                Toast.makeText(requireContext(), "Error: $msg", Toast.LENGTH_SHORT).show()
+            }
+        }
+        inventoryViewModel.cargarProductos(uid)
 
         sliderHandler.postDelayed(sliderRunnable, 8000)
     }
@@ -146,9 +180,35 @@ class home_fragment : Fragment() {
         }
     }
 
+    private val vencimientoScrollRunnable = object : Runnable {
+        override fun run() {
+            if (::rvVencimientos.isInitialized && totalVencimientos > 3) {
+                val lm = rvVencimientos.layoutManager as? LinearLayoutManager
+                if (lm != null) {
+                    val first = lm.findFirstVisibleItemPosition().coerceAtLeast(0)
+                    val nextPos = if (first + 3 >= totalVencimientos) 0 else first + 1
+                    val smoothScroller = object : LinearSmoothScroller(rvVencimientos.context) {
+                        override fun getVerticalSnapPreference(): Int = SNAP_TO_START
+                    }
+                    smoothScroller.targetPosition = nextPos
+                    lm.startSmoothScroll(smoothScroller)
+                }
+                vencimientoHandler.postDelayed(this, 5000)
+            }
+        }
+    }
+
+    private fun reiniciarCarruselVencimientos() {
+        vencimientoHandler.removeCallbacks(vencimientoScrollRunnable)
+        if (totalVencimientos > 3) {
+            vencimientoHandler.postDelayed(vencimientoScrollRunnable, 5000)
+        }
+    }
+
     override fun onDestroyView() {
         super.onDestroyView()
         sliderHandler.removeCallbacks(sliderRunnable)
+        vencimientoHandler.removeCallbacks(vencimientoScrollRunnable)
     }
 
     private fun actualizarMensajeVencimiento(cantidad: Int) {

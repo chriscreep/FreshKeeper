@@ -24,7 +24,7 @@ class NotificacionReceiver : BroadcastReceiver() {
 
         val esAlertaHoy = when (tipoAlerta) {
             "hoy" -> true
-            "semana" -> false
+            "2semanas", "semana" -> false
             else -> mensaje.contains("hoy", ignoreCase = true)
         }
 
@@ -34,12 +34,12 @@ class NotificacionReceiver : BroadcastReceiver() {
         val channelId = if (esAlertaHoy) {
             "freshkeeper_channel_hoy"
         } else {
-            "freshkeeper_channel_semana"
+            "freshkeeper_channel_2semanas"
         }
         val channelName = if (esAlertaHoy) {
             "Alertas: vence hoy"
         } else {
-            "Alertas: vence esta semana"
+            "Alertas: vence en 2 semanas"
         }
 
         val notificationManager =
@@ -71,16 +71,21 @@ class NotificacionReceiver : BroadcastReceiver() {
         val categoryIconRes = obtenerIconoCategoria(categoria)
         val largeIcon = BitmapFactory.decodeResource(context.resources, categoryIconRes)
 
-        val notification = NotificationCompat.Builder(context, channelId)
+        val notificationBuilder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_logo_sinfondo)
-            .setLargeIcon(largeIcon)
             .setColor(ContextCompat.getColor(context, R.color.green_primary))
             .setContentTitle("FreshKeeper - Vencimiento")
             .setContentText("$productoNombre - $mensaje")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setSound(soundUri)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
-            .build()
+
+        if (largeIcon != null) {
+            notificationBuilder.setLargeIcon(largeIcon)
+        }
+
+        val notification = notificationBuilder.build()
 
         notificationManager.notify(System.currentTimeMillis().toInt(), notification)
     }

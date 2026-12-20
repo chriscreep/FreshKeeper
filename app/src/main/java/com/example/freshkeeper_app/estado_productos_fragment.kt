@@ -12,6 +12,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.ViewModelProvider
 import com.google.firebase.auth.FirebaseAuth
 
 class estado_productos_fragment : Fragment() {
@@ -136,19 +137,17 @@ class estado_productos_fragment : Fragment() {
             return
         }
 
-        InventoryRepository.obtenerProductos(
-            uid = uid,
-            onSuccess = { productos ->
-                if (!isAdded) return@obtenerProductos
-                todosLosProductos = productos
-                aplicarFiltro()
-            },
-            onError = {
-                if (isAdded) {
-                    Toast.makeText(requireContext(), "Error al cargar productos", Toast.LENGTH_SHORT).show()
-                }
+        val inventoryViewModel = ViewModelProvider(requireActivity())[InventoryViewModel::class.java]
+        inventoryViewModel.productos.observe(viewLifecycleOwner) { productos ->
+            todosLosProductos = productos
+            aplicarFiltro()
+        }
+        inventoryViewModel.error.observe(viewLifecycleOwner) { msg ->
+            if (!msg.isNullOrBlank()) {
+                Toast.makeText(requireContext(), "Error al cargar productos", Toast.LENGTH_SHORT).show()
             }
-        )
+        }
+        inventoryViewModel.cargarProductos(uid)
     }
 
     private fun actualizarTabs() {

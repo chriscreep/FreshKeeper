@@ -1,7 +1,12 @@
 package com.example.freshkeeper_app
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
@@ -10,6 +15,10 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
 class home_activity : AppCompatActivity() {
 
     private var currentIndex = 0
+
+    private val requestNotificationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ -> }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         AppSettings.applySavedTheme(this)
@@ -31,6 +40,8 @@ class home_activity : AppCompatActivity() {
                 .commit()
             currentIndex = 0
         }
+
+        solicitarPermisoNotificacionesSiFalta()
 
         bottomNav.setOnItemSelectedListener { item ->
             var newIndex = currentIndex
@@ -72,6 +83,18 @@ class home_activity : AppCompatActivity() {
             transaction.replace(R.id.frame_container, newFragment).commit()
             currentIndex = newIndex
             true
+        }
+    }
+
+    private fun solicitarPermisoNotificacionesSiFalta() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            AppSettings.areNotificationsEnabled(this) &&
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 }

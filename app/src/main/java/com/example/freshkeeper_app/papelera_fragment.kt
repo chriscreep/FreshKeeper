@@ -12,11 +12,9 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.RecyclerView
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.ListenerRegistration
 import java.text.Normalizer
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -24,12 +22,10 @@ import java.util.Locale
 
 class papelera_fragment : Fragment() {
 
-    private val db = FirebaseFirestore.getInstance()
-    private var papeleraListener: ListenerRegistration? = null
-
     private lateinit var rvPapelera: RecyclerView
     private lateinit var emptyLayout: LinearLayout
     private lateinit var tvContadorPapelera: TextView
+    private lateinit var inventoryViewModel: InventoryViewModel
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -55,38 +51,34 @@ class papelera_fragment : Fragment() {
             return
         }
 
-        papeleraListener = db.collection("usuarios")
-            .document(uid)
-            .collection("productos")
-            .addSnapshotListener { snapshot, error ->
-                if (!isAdded) return@addSnapshotListener
-                if (error != null || snapshot == null) {
-                    Toast.makeText(requireContext(), "Error al cargar la papelera", Toast.LENGTH_SHORT).show()
-                    return@addSnapshotListener
-                }
+        inventoryViewModel = ViewModelProvider(requireActivity())[InventoryViewModel::class.java]
+        inventoryViewModel.productos.observe(viewLifecycleOwner) { productosActivosYRecientes ->
+            val enPapelera = productosActivosYRecientes
+                .filter { PapeleraPolicy.estaEnPapelera(it.fechaVencimiento) }
+                .sortedBy { PapeleraPolicy.diasRestantesEnPapelera(it.fechaVencimiento) }
 
-                // Depura automáticamente productos vencidos >= 15 días y filtra los que están en papelera (1..14 días)
-                val productosActivosYRecientes = PapeleraPolicy.depurarVencidosDe15Dias(snapshot)
-                val enPapelera = productosActivosYRecientes
-                    .filter { PapeleraPolicy.estaEnPapelera(it.fechaVencimiento) }
-                    .sortedBy { PapeleraPolicy.diasRestantesEnPapelera(it.fechaVencimiento) }
+            tvContadorPapelera.text =
+                if (enPapelera.size == 1) "1 vencido" else "${enPapelera.size} vencidos"
 
-                tvContadorPapelera.text =
-                    if (enPapelera.size == 1) "1 vencido" else "${enPapelera.size} vencidos"
-
-                if (enPapelera.isEmpty()) {
-                    rvPapelera.visibility = View.GONE
-                    emptyLayout.visibility = View.VISIBLE
-                } else {
-                    rvPapelera.visibility = View.VISIBLE
-                    emptyLayout.visibility = View.GONE
-                    rvPapelera.adapter = PapeleraAdapter(
-                        items = enPapelera,
-                        onRecuperar = { producto -> abrirSelectorRecuperacion(uid, producto) },
-                        onEliminarDefinitivo = { producto -> confirmarEliminacionDefinitiva(uid, producto) }
-                    )
-                }
+            if (enPapelera.isEmpty()) {
+                rvPapelera.visibility = View.GONE
+                emptyLayout.visibility = View.VISIBLE
+            } else {
+                rvPapelera.visibility = View.VISIBLE
+                emptyLayout.visibility = View.GONE
+                rvPapelera.adapter = PapeleraAdapter(
+                    items = enPapelera,
+                    onRecuperar = { producto -> abrirSelectorRecuperacion(uid, producto) },
+                    onEliminarDefinitivo = { producto -> confirmarEliminacionDefinitiva(uid, producto) }
+                )
             }
+        }
+        inventoryViewModel.error.observe(viewLifecycleOwner) { msg ->
+            if (!msg.isNullOrBlank()) {
+                Toast.makeText(requireContext(), "Error al cargar la papelera", Toast.LENGTH_SHORT).show()
+            }
+        }
+        inventoryViewModel.cargarProductos(uid)
     }
 
     private fun abrirSelectorRecuperacion(uid: String, producto: Producto) {
@@ -110,13 +102,14 @@ class papelera_fragment : Fragment() {
 
     private fun recuperarProducto(uid: String, producto: Producto, nuevaFecha: String) {
         val safeContext = requireContext().applicationContext
-        db.collection("usuarios")
-            .document(uid)
-            .collection("productos")
-            .document(producto.docId)
-            .update("fechaVencimiento", nuevaFecha)
-            .addOnSuccessListener {
-                InventoryRepository.invalidarCache()
+        InventoryRepository.recuperarProducto(
+            uid = uid,
+            docId = producto.docId,
+            nuevaFechaVencimiento = nuevaFecha,
+            onSuccess = {
+                if (isAdded) {
+                    inventoryViewModel.recargarTrasCambio(uid)
+                }
                 Toast.makeText(
                     safeContext,
                     "${producto.nombre} recuperado con fecha $nuevaFecha",
@@ -125,10 +118,13 @@ class papelera_fragment : Fragment() {
                 try {
                     programarNotificacion(producto.nombre, nuevaFecha, safeContext, producto.categoria)
                 } catch (_: Exception) { }
+            },
+            onError = { e ->
+                if (isAdded) {
+                    Toast.makeText(requireContext(), "Error al recuperar: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
             }
-            .addOnFailureListener { e ->
-                Toast.makeText(safeContext, "Error al recuperar: ${e.message}", Toast.LENGTH_SHORT).show()
-            }
+        )
     }
 
     private fun confirmarEliminacionDefinitiva(uid: String, producto: Producto) {
@@ -136,36 +132,50 @@ class papelera_fragment : Fragment() {
             .setTitle("Eliminar definitivamente")
             .setMessage("¿Deseas eliminar \"${producto.nombre}\" del sistema ahora?")
             .setPositiveButton("Registrar desperdicio y eliminar") { _, _ ->
-                val userRef = db.collection("usuarios").document(uid)
-                val registro = hashMapOf(
-                    "nombre" to producto.nombre,
-                    "categoria" to producto.categoria,
-                    "lote" to producto.lote,
-                    "cantidad" to producto.cantidad,
-                    "tipo" to "desperdiciado",
-                    "fechaRegistro" to FieldValue.serverTimestamp()
+                val mov = MovimientoInventario(
+                    productoId = producto.docId,
+                    productoNombre = producto.nombre,
+                    tipo = "desperdiciado",
+                    cantidad = producto.cantidad,
+                    lote = producto.lote
                 )
-                userRef.collection("historial_inventario").add(registro)
-                userRef.collection("productos").document(producto.docId).delete()
-                InventoryRepository.invalidarCache()
-                Toast.makeText(requireContext(), "Producto eliminado de la papelera", Toast.LENGTH_SHORT).show()
+                InventoryRepository.eliminarProducto(
+                    uid = uid,
+                    docId = producto.docId,
+                    movimiento = mov,
+                    onSuccess = {
+                        if (isAdded) {
+                            inventoryViewModel.recargarTrasCambio(uid)
+                            Toast.makeText(requireContext(), "Producto eliminado de la papelera", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onError = { e ->
+                        if (isAdded) {
+                            Toast.makeText(requireContext(), "Error al eliminar: ${e.message}", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                )
             }
             .setNeutralButton("Solo eliminar") { _, _ ->
-                db.collection("usuarios")
-                    .document(uid)
-                    .collection("productos")
-                    .document(producto.docId)
-                    .delete()
-                InventoryRepository.invalidarCache()
-                Toast.makeText(requireContext(), "Producto eliminado de la papelera", Toast.LENGTH_SHORT).show()
+                InventoryRepository.eliminarProducto(
+                    uid = uid,
+                    docId = producto.docId,
+                    movimiento = null,
+                    onSuccess = {
+                        if (isAdded) {
+                            inventoryViewModel.recargarTrasCambio(uid)
+                            Toast.makeText(requireContext(), "Producto eliminado de la papelera", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onError = { e ->
+                        if (isAdded) {
+                            Toast.makeText(requireContext(), "Error al eliminar: ${e.message}", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                )
             }
             .setNegativeButton("Cancelar", null)
             .show()
-    }
-
-    override fun onDestroyView() {
-        super.onDestroyView()
-        papeleraListener?.remove()
     }
 }
 

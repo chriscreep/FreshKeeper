@@ -12,6 +12,7 @@ import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.ViewModelProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import java.time.LocalDate
@@ -100,19 +101,17 @@ class usuario_fragment : Fragment() {
     }
 
     private fun cargarEstadisticas(uid: String) {
-        InventoryRepository.obtenerProductos(
-            uid = uid,
-            onSuccess = { productos ->
-                if (!isAdded) return@obtenerProductos
-                ultimosProductos = productos
-                renderizarEstadisticas()
-            },
-            onError = {
-                if (isAdded) {
-                    Toast.makeText(requireContext(), "Error de red", Toast.LENGTH_SHORT).show()
-                }
+        val inventoryViewModel = ViewModelProvider(requireActivity())[InventoryViewModel::class.java]
+        inventoryViewModel.productos.observe(viewLifecycleOwner) { productos ->
+            ultimosProductos = productos
+            renderizarEstadisticas()
+        }
+        inventoryViewModel.error.observe(viewLifecycleOwner) { msg ->
+            if (!msg.isNullOrBlank()) {
+                Toast.makeText(requireContext(), "Error de red", Toast.LENGTH_SHORT).show()
             }
-        )
+        }
+        inventoryViewModel.cargarProductos(uid)
     }
 
     private fun renderizarEstadisticas() {

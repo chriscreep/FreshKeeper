@@ -14,6 +14,7 @@ import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.ViewModelProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import java.text.Normalizer
@@ -157,24 +158,20 @@ class productos_fragment : Fragment() {
 
         val uid = currentUser.uid
 
-        InventoryRepository.obtenerProductos(
-            uid = uid,
-            onSuccess = { depurados ->
-                if (!isAdded) return@obtenerProductos
-
-                listaProductos.clear()
-                listaProductos.addAll(
-                    depurados.filter { !PapeleraPolicy.estaEnPapelera(it.fechaVencimiento) }
-                )
-
-                aplicarFiltros()
-            },
-            onError = { e ->
-                if (isAdded) {
-                    Toast.makeText(requireContext(), "Error al obtener productos: ${e.message}", Toast.LENGTH_SHORT).show()
-                }
+        val inventoryViewModel = ViewModelProvider(requireActivity())[InventoryViewModel::class.java]
+        inventoryViewModel.productos.observe(viewLifecycleOwner) { depurados ->
+            listaProductos.clear()
+            listaProductos.addAll(
+                depurados.filter { !PapeleraPolicy.estaEnPapelera(it.fechaVencimiento) }
+            )
+            aplicarFiltros()
+        }
+        inventoryViewModel.error.observe(viewLifecycleOwner) { msg ->
+            if (!msg.isNullOrBlank()) {
+                Toast.makeText(requireContext(), "Error al obtener productos: $msg", Toast.LENGTH_SHORT).show()
             }
-        )
+        }
+        inventoryViewModel.cargarProductos(uid)
 
         setupSearch()
     }

@@ -64,7 +64,7 @@
             android:textColor="@color/text_secondary"
             android:textSize="14sp" />
 
-        <!-- Opción 1: Consumido -->
+        <!-- Opción 1: Vendido -->
         <LinearLayout
             android:id="@+id/opConsumido"
             android:layout_width="match_parent"
@@ -101,7 +101,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/lilitaone"
-                    android:text="Lo consumí"
+                    android:text="Vendido"
                     android:textColor="@color/green_dark"
                     android:textSize="17sp" />
 
@@ -109,7 +109,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/cabincondensed_medium"
-                    android:text="Se suma como alimento aprovechado en tus estadísticas"
+                    android:text="Se registra como producto vendido en tu historial"
                     android:textColor="@color/text_secondary"
                     android:textSize="13sp" />
             </LinearLayout>

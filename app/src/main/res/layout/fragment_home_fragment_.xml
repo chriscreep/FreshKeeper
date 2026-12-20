@@ -193,9 +193,26 @@
                                 android:id="@+id/rvVencimientos"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:nestedScrollingEnabled="false"
+                                android:nestedScrollingEnabled="true"
+                                android:overScrollMode="ifContentScrolls"
+                                android:scrollbars="none"
                                 app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
                                 tools:listitem="@layout/item_vencimiento" />
+
+                            <androidx.appcompat.widget.AppCompatButton
+                                android:id="@+id/btnVerMasVencimientos"
+                                android:layout_width="match_parent"
+                                android:layout_height="46dp"
+                                android:layout_marginTop="10dp"
+                                android:background="@drawable/button_background_verde_outline"
+                                android:fontFamily="@font/cabincondensed_medium"
+                                android:stateListAnimator="@null"
+                                android:text="Ver más"
+                                android:textAllCaps="false"
+                                android:textColor="@color/green_primary"
+                                android:textSize="15sp"
+                                android:textStyle="bold"
+                                android:visibility="gone" />
 
                             <!-- Empty state cuando no hay productos por vencer -->
                             <LinearLayout

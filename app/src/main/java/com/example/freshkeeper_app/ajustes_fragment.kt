@@ -156,7 +156,7 @@ class ajustes_fragment : Fragment() {
 
         tvEstadoModoOscuro.text = if (dark) "Activado (tema oscuro)" else "Desactivado (tema claro)"
         tvEstadoNotificaciones.text = if (notif) {
-            "Activadas • Alertas 7 días antes y el día del vencimiento"
+            "Activadas • Alertas 2 semanas antes y el día del vencimiento"
         } else {
             "Desactivadas • No recibirás alertas de vencimiento"
         }
@@ -165,21 +165,22 @@ class ajustes_fragment : Fragment() {
     private fun reprogramarNotificacionesUsuario() {
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
         val safeContext = requireContext().applicationContext
-        FirebaseFirestore.getInstance()
-            .collection("usuarios")
-            .document(uid)
-            .collection("productos")
-            .get()
-            .addOnSuccessListener { snapshot ->
-                for (doc in snapshot.documents) {
-                    val nombre = doc.getString("nombre") ?: continue
-                    val fechaVenc = doc.getString("fechaVencimiento") ?: continue
-                    val categoria = doc.getString("categoria") ?: ""
+        InventoryRepository.obtenerProductos(
+            uid = uid,
+            onSuccess = { productos ->
+                for (producto in productos) {
                     try {
-                        programarNotificacion(nombre, fechaVenc, safeContext, categoria)
+                        programarNotificacion(
+                            producto.nombre,
+                            producto.fechaVencimiento,
+                            safeContext,
+                            producto.categoria
+                        )
                     } catch (_: Exception) { }
                 }
-            }
+            },
+            onError = { }
+        )
     }
 
     private fun comprobarActualizacion() {
